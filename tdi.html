@@ -67,6 +67,11 @@ button.big{padding:11px 18px;font-size:16px}
   background:color-mix(in srgb,var(--co,var(--muted)) 15%,var(--panel));color:var(--ink);border:1px solid color-mix(in srgb,var(--co,var(--muted)) 55%,transparent)}
 .chip.jeo{--co:var(--muted);font-family:var(--sans);font-weight:500}
 .chip .mk{font-size:11px;font-family:var(--sans);font-weight:700;color:var(--mv)}
+button.chip{cursor:pointer;line-height:1.5}
+button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
+.mvbtns{display:inline-flex;gap:4px;margin-left:4px;vertical-align:middle}
+.mvbtns button{padding:2px 10px;font-size:14px;line-height:1.4}
+.manualbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;font-size:13px}
 /* 요청 목록 */
 .reqs{display:grid;gap:8px}
 .req{display:grid;grid-template-columns:28px 84px minmax(0,1fr) minmax(0,1fr) 32px;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px;align-items:center}
@@ -237,6 +242,8 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       </div>
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
+      <p class="hint">차번을 누르면 <b>▲ ▼</b>로 한 조씩 위아래로 옮길 수 있어요. 옮긴 차는 그 자리에 고정되고, 꽉 찬 조로 옮기면 그 조의 차와 자리를 바꿔요.</p>
+      <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
       <div class="board" id="board"></div>
     </section>
 
@@ -685,22 +692,50 @@ function renderLive(){
   for(let s=0;s<N;s++){
     if(s===13)b+=`<div class="divider">저녁시간</div>`;
     const cars=A.occ[s].map(i=>{const r=st.reqs[i],x=A.res[i],f=A.info[i];
-      const mk=x.status==="moved"?`<span class="mk">↪${r.want}조</span>`:x.status==="pin"?`<span class="mk">고정</span>`:"";
+      const mk=r.manual?`<span class="mk">옮김</span>`:x.status==="moved"?`<span class="mk">↪${r.want}조</span>`:x.status==="pin"?`<span class="mk">고정</span>`:"";
       let sm=esc(r.place||"");
       if(f.d!=null)sm+=` → ${fmt(arrive(s,f.d))}`;
       if(f.due!=null&&f.dd!=null){const a=arrive(s,f.dd);sm+=a<=f.due?` (지정 ${fmt(f.due)})`:` <span class="${a<=f.due+st.slack?"mv":"late"}">(지정 ${fmt(f.due)})</span>`}
-      return `<span class="car"><span class="chip c${r.co}" title="${esc(coName(r.co))}">${esc(r.no)}${mk}</span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
+      const sel=picked===r.id;
+      const btns=sel?`<span class="mvbtns"><button type="button" data-mv="-1" aria-label="${esc(r.no)} 한 조 위로"${s===0?" disabled":""}>▲</button><button type="button" data-mv="1" aria-label="${esc(r.no)} 한 조 아래로"${s===N-1?" disabled":""}>▼</button></span>`:"";
+      return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 옮기기" aria-pressed="${sel}">${esc(r.no)}${mk}</button>${btns}</span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
     if(s===1&&st.jeo)cars.push(`<span class="car"><span class="chip jeo">저순도</span></span>`);
     const over=A.occ[s].length>A.cap(s);
     b+=`<div class="slot${s>=last?" off":""}${over?" over":""}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
   }
   $("board").innerHTML=b;
+  const nm=st.reqs.filter(r=>r.manual).length;
+  $("manualBar").hidden=!nm;$("manualTxt").textContent=`직접 옮긴 차 ${nm}대`;
   $("jeoHint").textContent=st.jeo?"2조는 차 1대 + 저순도예요.":"저순도 없음: 2조도 차 2대가 들어가는 일반 조예요.";
   $("out").textContent=kakao(A);
   $("slackTxt").textContent=st.slack%60?`${Math.floor(st.slack/60)}시간 ${st.slack%60}분`.replace(/^0시간 /,""):`${st.slack/60}시간`;
   $("formula").textContent=`도착 예상 = 조 시간 + 상차 ${st.load}분 + 걸리는 시간 + 휴게 ${st.rest}분`+(st.restMode==="per2h"?" (2시간마다)":"");
   save();
   return A;
+}
+
+/* ---------- 직접 옮기기 ---------- */
+let picked=null;
+function moveCar(id,dir){
+  const A=assign();const i=st.reqs.findIndex(r=>r.id===id);if(i<0)return;const me=st.reqs[i];
+  const s=A.res[i].slot;if(s==null)return;
+  const fixed=j=>st.reqs[j].pin&&!st.reqs[j].manual;   // 원래 고정된 차(저순도 등)는 밀어내지 않음
+  let t=s+dir;
+  while(t>=0&&t<N&&A.occ[t].length>=A.cap(t)&&A.occ[t].every(fixed))t+=dir;   // 고정 차만 있는 조는 건너뜀
+  if(t<0||t>=N){toast("더 옮길 수 있는 조가 없어요");return}
+  const pinTo=(r,slot)=>{if(!r.manual){r.want0=r.want;r.pin0=!!r.pin}r.want=slot+1;r.pin=true;r.manual=true};
+  if(A.occ[t].length>=A.cap(t)){   // 꽉 찬 조면 자리 바꿈: 방금 바꾼 짝 → 직접 옮기지 않은 차 → 나머지 (고정 차 제외)
+    const occ=A.occ[t].filter(j=>!fixed(j)).map(j=>st.reqs[j]);
+    const v=occ.find(r=>r.id===me.partner||r.partner===me.id)||occ.filter(r=>!r.manual).at(-1)||occ.at(-1);
+    pinTo(v,s);v.partner=me.id;me.partner=v.id}
+  else delete me.partner;
+  pinTo(me,t);
+  st.sample=false;buildReqs();renderLive();
+  toast(`${me.no} → ${t+1}조`);
+}
+function undoManual(){
+  st.reqs.forEach(r=>{if(!r.manual)return;r.want=r.want0??null;r.pin=!!r.pin0;delete r.manual;delete r.want0;delete r.pin0;delete r.partner});
+  picked=null;buildReqs();renderLive();toast("직접 옮긴 것을 되돌렸어요");
 }
 
 /* ---------- 이벤트 ---------- */
@@ -739,7 +774,7 @@ document.addEventListener("input",e=>{
   const t=e.target,id=t.id;let m;
   if(m=id.match(/^r(\d+)(no|co|want|place|drive|arr|pin|early|late)$/)){
     const r=st.reqs.find(x=>x.id===+m[1]);if(!r)return;const k=m[2];
-    if(k==="pin"||k==="late"||k==="early")r[k]=t.checked;
+    if(k==="pin"||k==="late"||k==="early"){r[k]=t.checked;if(k==="pin"&&!t.checked){delete r.manual;delete r.want0;delete r.pin0}}
     else if(k==="co"){r.co=+t.value;$(`row${r.id}`).className=`req c${r.co}`}
     else if(k==="want")r.want=t.value?+t.value:null;
     else if(k==="drive")r.drive=parseDur(t.value);
@@ -775,6 +810,10 @@ document.addEventListener("change",e=>{
   const d=placeDrive(r.place.split("/")[0]);if(d!=null){r.drive=d;$(`r${r.id}drive`).value=fmtDur(d);renderLive()}
 });
 document.addEventListener("click",e=>{
+  const pk=e.target.closest("[data-pick]");
+  if(pk){const id=+pk.dataset.pick;picked=picked===id?null:id;renderLive();return}
+  const mv=e.target.closest("[data-mv]");
+  if(mv&&picked!=null){moveCar(picked,+mv.dataset.mv);return}
   const del=e.target.closest("[data-del]");
   if(del){st.reqs=st.reqs.filter(r=>r.id!==+del.dataset.del);buildReqs();renderLive();return}
   const pd=e.target.closest("[data-pdel]");
@@ -796,6 +835,7 @@ $("addPaste").onclick=()=>{
 };
 $("clearPaste").onclick=()=>{$("paste").value="";$("paste").focus()};
 $("clearSample").onclick=()=>{st.reqs=[];st.sample=false;st.date=dayStr(1);fillTop();buildReqs();renderLive()};
+$("undoManual").onclick=undoManual;
 $("addNote").onclick=()=>{st.notes.push({text:"",on:true});buildNotes();renderLive();$("ntx"+(st.notes.length-1)).focus()};
 $("addPlace").onclick=()=>{st.places.push({name:"",drive:null,alias:""});buildPlaces();$("pn"+(st.places.length-1)).focus()};
 $("copy").onclick=()=>copyText(kakao(assign()),"복사됨 · 카톡에 붙여넣기 하세요");
