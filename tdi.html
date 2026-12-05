@@ -204,7 +204,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
         <li><b>늦게 올린 요청, 익착·다음 날 착</b><small>요청 마감 뒤에 올린 차와 다음 날 내리는 차는 신청 조가 겹치면 양보해요.</small></li>
         <li><b>조 상관없는 차</b><small>걸리는 시간이 긴 차부터 이른 빈 조로. TDI에서 두 번 싣는 차의 두 번째 탕은 돌아온 뒤의 조로.</small></li>
       </ol>
-      <p class="hint">※ <b>A자리 고정 차</b>(순번표에 A 표시)는 한 조에 한 대만 넣어요. 목록은 아래 "순번표 설정"에서 고칠 수 있어요.</p>
+      <p class="hint">※ 한 조에 2대씩 실을 때 <b>안쪽이 A자리, 바깥쪽이 B자리</b>예요. <b>A자리 고정 차</b>(순번표에 A 표시)는 안쪽에서만 실을 수 있어서 한 조에 한 대만 넣어요. 목록은 아래 "순번표 설정"에서 고칠 수 있어요.</p>
       <label class="field"><span>요청 마감 (단톡방에 같이 알릴 문구)</span><input id="cutoff" placeholder="예: 전날 18시까지"></label>
 
       <details>
@@ -223,7 +223,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
             <label class="field"><span>마지막 조</span><select id="lastMode"></select></label>
           </div>
           <div class="row">
-            <label class="field" style="flex-basis:100%"><span>A자리 고정 차 (한 조에 같이 못 싣는 차, 차번을 쉼표로)</span><input id="aCars" class="mono" placeholder="예: 4649, 2720, 9904"></label>
+            <label class="field" style="flex-basis:100%"><span>A자리(안쪽) 고정 차 — 한 조에 같이 못 싣는 차, 차번을 쉼표로</span><input id="aCars" class="mono" placeholder="예: 4649, 2720, 9904"></label>
           </div>
           <div class="formula" id="formula"></div>
           <div class="row">
@@ -608,7 +608,7 @@ function rulesText(){
     `4. 신청한 조 (같은 조가 차면 ${r2} 우선, 밀린 차는 가장 가까운 빈 조)`,
     "5. 요청 마감 뒤에 올린 요청, 익착·다음 날 착 차는 겹치면 양보",
     "6. 조 상관없는 차는 걸리는 시간이 긴 차부터 이른 빈 조",
-    "※ A자리 고정 차는 한 조에 한 대만",
+    "※ A자리(안쪽) 고정 차는 한 조에 한 대만",
     ...(st.cutoff?[`요청 마감 : ${st.cutoff}`]:[])].join("\n");
 }
 
