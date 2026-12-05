@@ -204,6 +204,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
         <li><b>늦게 올린 요청, 익착·다음 날 착</b><small>요청 마감 뒤에 올린 차와 다음 날 내리는 차는 신청 조가 겹치면 양보해요.</small></li>
         <li><b>조 상관없는 차</b><small>걸리는 시간이 긴 차부터 이른 빈 조로. TDI에서 두 번 싣는 차의 두 번째 탕은 돌아온 뒤의 조로.</small></li>
       </ol>
+      <p class="hint">※ <b>A자리 고정 차</b>(순번표에 A 표시)는 한 조에 한 대만 넣어요. 목록은 아래 "순번표 설정"에서 고칠 수 있어요.</p>
       <label class="field"><span>요청 마감 (단톡방에 같이 알릴 문구)</span><input id="cutoff" placeholder="예: 전날 18시까지"></label>
 
       <details>
@@ -220,6 +221,9 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
           <div class="ptab" id="coNames"></div>
           <div class="row">
             <label class="field"><span>마지막 조</span><select id="lastMode"></select></label>
+          </div>
+          <div class="row">
+            <label class="field" style="flex-basis:100%"><span>A자리 고정 차 (한 조에 같이 못 싣는 차, 차번을 쉼표로)</span><input id="aCars" class="mono" placeholder="예: 4649, 2720, 9904"></label>
           </div>
           <div class="formula" id="formula"></div>
           <div class="row">
@@ -379,11 +383,14 @@ if(st.slack==null)st.slack=180;
 if(!st.slackSeason){if(st.slack===120)st.slack=180;st.slackSeason=1}   // 11월 염산 성수기: 3시간까지 늦어도 괜찮음
 if(st.workPer==null)st.workPer=60;
 if(st.splitWork==null)st.splitWork=30;
+// A자리에서만 싣는 차: 한 조(2대 동시 상차)에 두 대가 같이 들어가면 안 됨 (1991은 해당 없음)
+if(!Array.isArray(st.aCars))st.aCars=["4649","2720","9904","6415","7489","7570","7405","7486","7577","6432","7584"];
 if(!Array.isArray(st.notes)){st.notes=DEF_NOTES.map(t=>({text:t,on:false}));
   const k=st.notes.findIndex(n=>n.text===(st.note||"").trim());if(k>=0){st.notes[k].on=true;st.note=""}}
 st.reqs.forEach(r=>{if(r.early===undefined)r.early=/2차 다른 곳/.test(r.place||"");r.place=(r.place||"").replace(" (2차 다른 곳 상차)","");if(r.arr===undefined)r.arr=r.due||"";if(r.place===undefined)r.place=r.dest||"";delete r.dest;delete r.due;if(r.drive===undefined)r.drive=null});
 try{localStorage.removeItem("tdi-baecha-hist")}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const isACar=no=>!!no&&st.aCars.includes(String(no).trim());
 const coName=k=>st.cos[k]||`회사${k+1}`;
 
 /* ---------- 지역 → 걸리는 시간 ---------- */
@@ -491,6 +498,7 @@ function assign(){
   const yieldy=i=>info[i].next||/익착/.test(R[i].place||"");
   const grp=R.map((r,i)=>r.pin&&info[i].w!=null?0:strong(i)&&info[i].w!=null?1:(info[i].due!=null&&info[i].dd!=null)?2:info[i].w!=null?3:4);
   const free=s=>occ[s].length<cap(s);
+  const aOK=(i,s)=>!(isACar(R[i].no)&&occ[s].some(j=>isACar(R[j].no)));   // A자리 차끼리는 같은 조 불가
   const fits=(i,s)=>{const f=info[i];return f.due==null||f.dd==null||arrive(s,f.dd)<=f.due+(f.hard?0:st.slack)};
   const ontime=(i,s)=>{const f=info[i];return f.due==null||f.dd==null||arrive(s,f.dd)<=f.due+(f.hard?0:15)};   // 15분 안쪽은 제시간으로 봄
   const es=i=>{const j=prev[i];if(j<0)return -Infinity;const p=res[j].slot;if(p==null)return null;
@@ -515,6 +523,7 @@ function assign(){
     if(START[w]<e)return `TDI 두 번째 탕이라 ${firstFrom(e)}조부터 가능`;
     if(!fits(i,w))return `${w+1}조는 도착 ${fmt(info[i].due)}에 너무 늦음`;
     const js=occ[w];
+    if(!aOK(i,w)&&free(w)){const a=js.find(j=>isACar(R[j].no));return `${w+1}조에 A자리 차(${R[a].no})가 있어 같이 못 실음`}
     const pin=js.find(j=>grp[j]===0);if(pin!=null)return `${w+1}조에 고정 차(${R[pin].no})`;
     const tw=js.find(j=>grp[j]===1);if(tw!=null&&grp[i]!==1)return `같은 날 2회전 차(${R[tw].no}) 우선`;
     const hd=js.find(j=>grp[j]===2);if(hd!=null)return `도착 시간 정해진 차(${R[hd].no}) 우선`;
@@ -534,9 +543,9 @@ function assign(){
     const f=info[i],e=es(i);
     if(e===null)return false;
     if(grp[i]===0){put(i,f.w);res[i].status="pin";if(occ[f.w].length>cap(f.w))res[i].reason="칸이 넘침";return true}
-    let cand=[];for(let s=0;s<N;s++)if(START[s]>=e&&free(s)&&fits(i,s))cand.push(s);
+    let cand=[];for(let s=0;s<N;s++)if(START[s]>=e&&free(s)&&aOK(i,s)&&fits(i,s))cand.push(s);
     // 도착 시간을 어떻게 해도 못 맞추면 빼지 말고 가장 가까운 자리에 넣고 알려 줌
-    if(!cand.length&&f.due!=null){for(let s=0;s<N;s++)if(START[s]>=e&&free(s))cand.push(s);
+    if(!cand.length&&f.due!=null){for(let s=0;s<N;s++)if(START[s]>=e&&free(s)&&aOK(i,s))cand.push(s);
       if(cand.length){const s0=f.w!=null?cand.sort((a,b)=>Math.abs(a-f.w)-Math.abs(b-f.w)||a-b)[0]:cand[0];
         put(i,s0);res[i].status=f.w!=null&&s0!==f.w?"moved":"auto";res[i].reason=`도착 ${fmt(f.due)}은 못 맞춤, 남은 자리 중 가까운 조`;return true}}
     if(f.w!=null){
@@ -599,6 +608,7 @@ function rulesText(){
     `4. 신청한 조 (같은 조가 차면 ${r2} 우선, 밀린 차는 가장 가까운 빈 조)`,
     "5. 요청 마감 뒤에 올린 요청, 익착·다음 날 착 차는 겹치면 양보",
     "6. 조 상관없는 차는 걸리는 시간이 긴 차부터 이른 빈 조",
+    "※ A자리 고정 차는 한 조에 한 대만",
     ...(st.cutoff?[`요청 마감 : ${st.cutoff}`]:[])].join("\n");
 }
 
@@ -664,7 +674,7 @@ function buildStatic(){
 
 function fillTop(){
   ["date","am","day","pm","note","cutoff"].forEach(k=>$(k).value=st[k]||"");
-  $("lastMode").value=st.lastMode;$("jeo").checked=st.jeo;$("showReasons").checked=st.showReasons;$("rule").value=st.rule;
+  $("lastMode").value=st.lastMode;$("aCars").value=st.aCars.join(", ");$("jeo").checked=st.jeo;$("showReasons").checked=st.showReasons;$("rule").value=st.rule;
   $("load").value=st.load;$("rest").value=st.rest;$("restMode").value=st.restMode;$("slack").value=st.slack;
   $("sampleBanner").hidden=!st.sample;
 }
@@ -698,9 +708,9 @@ function renderLive(){
       if(f.due!=null&&f.dd!=null){const a=arrive(s,f.dd);sm+=a<=f.due?` (지정 ${fmt(f.due)})`:` <span class="${a<=f.due+st.slack?"mv":"late"}">(지정 ${fmt(f.due)})</span>`}
       const sel=picked===r.id;
       const btns=sel?`<span class="mvbtns"><button type="button" data-mv="-1" aria-label="${esc(r.no)} 한 조 위로"${s===0?" disabled":""}>▲</button><button type="button" data-mv="1" aria-label="${esc(r.no)} 한 조 아래로"${s===N-1?" disabled":""}>▼</button></span>`:"";
-      return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 옮기기" aria-pressed="${sel}">${esc(r.no)}${mk}</button>${btns}</span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
+      return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 옮기기" aria-pressed="${sel}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}${mk}</button>${btns}</span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
     if(s===1&&st.jeo)cars.push(`<span class="car"><span class="chip jeo">저순도</span></span>`);
-    const over=A.occ[s].length>A.cap(s);
+    const over=A.occ[s].length>A.cap(s)||A.occ[s].filter(i=>isACar(st.reqs[i].no)).length>1;   // 칸 넘침 또는 A자리 차 두 대
     b+=`<div class="slot${s>=last?" off":""}${over?" over":""}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
   }
   $("board").innerHTML=b;
@@ -731,7 +741,8 @@ function moveCar(id,dir){
   else delete me.partner;
   pinTo(me,t);
   st.sample=false;buildReqs();renderLive();
-  toast(`${me.no} → ${t+1}조`);
+  const B=assign(),aN=B.occ[t].filter(j=>isACar(st.reqs[j].no)).length;
+  toast(`${me.no} → ${t+1}조`+(aN>1?" · A자리 차가 두 대예요":""));
 }
 function undoManual(){
   st.reqs.forEach(r=>{if(!r.manual)return;r.want=r.want0??null;r.pin=!!r.pin0;delete r.manual;delete r.want0;delete r.pin0;delete r.partner});
@@ -792,6 +803,7 @@ document.addEventListener("input",e=>{
     renderLive();return}
   if(["date","am","day","pm","note","cutoff"].includes(id)){st[id]=t.value;renderLive();return}
   if(id==="lastMode"){st.lastMode=t.value;renderLive();return}
+  if(id==="aCars"){st.aCars=(t.value.match(/\d{4}/g)||[]);renderLive();return}
   if(id==="jeo"||id==="showReasons"){st[id]=t.checked;renderLive();return}
   if(id==="rule"){st.rule=t.value;renderLive();return}
   if(id==="pasteCo"){st.pasteCo=+t.value;save();return}
