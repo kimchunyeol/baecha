@@ -238,6 +238,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       <div class="row" style="align-items:end">
         <label class="field" style="flex:1 1 180px"><span>회사 이름이 없는 글은 이 회사로</span><select id="pasteCo"></select></label>
         <button type="button" class="primary" id="addPaste">요청 목록에 넣기</button>
+        <span class="hint" style="flex-basis:100%">붙여넣으면 바로 요청 목록에 들어가고 글 창은 비워져요. 직접 타자로 쓴 글은 버튼을 눌러 주세요.</span>
       </div>
       <p class="hint">4개 회사 글을 한꺼번에 붙여넣어도 돼요. "한정", "한화", "혜성", "비봉" 같은 줄을 보고 회사를 나눠요. "나주후 충주"는 나주로 가는 차로 읽고, 충주를 TDI에서 또 실으면 따로 적힌 줄로 두 번째 탕을 잡아요. "2회전"도 둘째 탕 줄이 따로 있으면 TDI 두 번, 없으면 다른 곳 2회전으로 읽어요. "13~14시"는 14시까지, "익착"은 시간 제한 없음으로 읽어요. "A+B"로 나눠 넣는 차는 먼저 도착하는 A 기준으로 짜요. 하차지 이름으로 걸리는 시간을 채우고, "13시", "10시착"은 도착 지정 시간으로 읽어요.</p>
     </section>
@@ -946,11 +947,13 @@ document.addEventListener("click",e=>{
 $("addPaste").onclick=()=>{
   if(st.sample){st.reqs=[];st.sample=false}
   const {added,skip,count}=addFromText($("paste").value,+$("pasteCo").value||0);
-  if(!added&&!skip){toast("읽을 수 있는 줄이 없어요. 예: 5조 2636");return}
+  if(!added&&!skip){$("paste").value="";toast("읽을 수 있는 줄이 없어요. 예: 5조 2636");return}
   $("paste").value="";fillTop();buildReqs();renderLive();
   const parts=Object.entries(count).map(([k,v])=>`${coName(+k)} ${v}`).join(" · ");
   toast((parts?`${parts}대 넣었어요`:"새로 넣은 차가 없어요")+(skip?` · 같은 요청 ${skip}줄은 건너뜀`:""));
 };
+// 글을 붙여넣으면 바로 요청 목록에 넣고 글 창을 비움
+$("paste").addEventListener("paste",()=>setTimeout(()=>{if($("paste").value.trim())$("addPaste").click()},0));
 $("clearPaste").onclick=()=>{$("paste").value="";$("paste").focus()};
 $("clearSample").onclick=()=>{st.reqs=[];st.sample=false;st.date=dayStr(1);fillTop();buildReqs();renderLive()};
 $("undoManual").onclick=undoManual;
