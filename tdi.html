@@ -308,7 +308,10 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
     <section class="panel sec" aria-label="순번표">
       <div class="head">
         <p class="label">순번표</p>
-        <label style="font-size:14px;font-weight:500"><input type="checkbox" id="jeo"> 오늘 저순도 있음 (2조)</label>
+        <div class="btns" style="gap:4px 14px">
+          <label style="font-size:14px;font-weight:500"><input type="checkbox" id="jeo"> 오늘 저순도 있음 (2조)</label>
+          <label style="font-size:14px;font-weight:500"><input type="checkbox" id="lunchGap"> 7조부터 점심 (한 칸 띄우기)</label>
+        </div>
       </div>
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
@@ -452,6 +455,7 @@ if(st.placesRev<5){const c=st.places.find(x=>x.name==="청주");if(c&&!/제이�
 delete st.dests;
 if(!["first","far"].includes(st.rule))st.rule="first";
 if(st.slack==null)st.slack=180;
+if(st.lunchGap==null)st.lunchGap=true;   // 7조부터 점심시간: 카톡 글에서 6조 뒤 한 칸 띄움
 if(!st.slackSeason){if(st.slack===120)st.slack=180;st.slackSeason=1}   // 11월 염산 성수기: 3시간까지 늦어도 괜찮음
 if(st.workPer==null)st.workPer=60;
 if(st.splitWork==null)st.splitWork=30;
@@ -683,7 +687,7 @@ function dateText(v){if(!v)return"";const [y,m,d]=v.split("-").map(Number);retur
 function kakao(A){
   const L=[`TDI ${dateText(st.date)}`.trim(),`오전 : ${st.am||""}`,`일근 : ${st.day||""}`,`저녁 : ${st.pm||""}`,""];
   const last=lastSlot(A);
-  for(let s=0;s<last;s++){if(s===13)L.push("");L.push(`${s+1}조 :  ${slotText(A,s)}`.trimEnd())}
+  for(let s=0;s<last;s++){if(s===13||(s===6&&st.lunchGap))L.push("");L.push(`${s+1}조 :  ${slotText(A,s)}`.trimEnd())}
   if(st.showReasons){
     const mv=st.reqs.map((r,i)=>[r,A.res[i]]).filter(([r,x])=>x.status==="moved"||(x.status==="none"&&r.want));
     if(mv.length){L.push("","☆순번 조정☆");mv.forEach(([r,x])=>L.push(x.status==="moved"?`${r.no} ${r.want}조 → ${x.slot+1}조 (${x.reason})`:`${r.no} ${r.want}조 요청 → 자리 없음 (${x.reason})`))}
@@ -768,7 +772,7 @@ function buildStatic(){
 
 function fillTop(){
   ["date","am","day","pm","note","cutoff"].forEach(k=>$(k).value=st[k]||"");
-  $("lastMode").value=st.lastMode;$("aCars").value=st.aCars.join(", ");$("jeo").checked=st.jeo;$("showReasons").checked=st.showReasons;$("rule").value=st.rule;
+  $("lastMode").value=st.lastMode;$("aCars").value=st.aCars.join(", ");$("jeo").checked=st.jeo;$("lunchGap").checked=st.lunchGap;$("showReasons").checked=st.showReasons;$("rule").value=st.rule;
   $("load").value=st.load;$("rest").value=st.rest;$("restMode").value=st.restMode;$("slack").value=st.slack;
   $("sampleBanner").hidden=!st.sample;
 }
@@ -794,6 +798,7 @@ function renderLive(){
   });
   const last=lastSlot(A);let b="";
   for(let s=0;s<N;s++){
+    if(s===6&&st.lunchGap)b+=`<div class="divider">점심시간</div>`;
     if(s===13)b+=`<div class="divider">저녁시간</div>`;
     const cars=A.occ[s].map(i=>{const r=st.reqs[i],x=A.res[i],f=A.info[i];
       const mk=r.manual?`<span class="mk">옮김</span>`:x.status==="moved"?`<span class="mk">↪${r.want}조</span>`:x.status==="pin"?`<span class="mk">고정</span>`:"";
@@ -899,7 +904,7 @@ document.addEventListener("input",e=>{
   if(["date","am","day","pm","note","cutoff"].includes(id)){st[id]=t.value;renderLive();return}
   if(id==="lastMode"){st.lastMode=t.value;renderLive();return}
   if(id==="aCars"){st.aCars=(t.value.match(/\d{4}/g)||[]);renderLive();return}
-  if(id==="jeo"||id==="showReasons"){st[id]=t.checked;renderLive();return}
+  if(id==="jeo"||id==="showReasons"||id==="lunchGap"){st[id]=t.checked;renderLive();return}
   if(id==="rule"){st.rule=t.value;renderLive();return}
   if(id==="pasteCo"){st.pasteCo=+t.value;save();return}
   if(id==="workPer"||id==="splitWork"){st[id]=Math.max(0,+t.value||0);buildPlaces();renderLive();return}
