@@ -180,7 +180,8 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
               <li><code>대우선재 12시+수정</code> → 나눠 넣기, 먼저 도착하는 곳(시간 붙은 곳) 기준</li>
               <li><code>나주후 충주</code> → 이번 짐은 나주. 충주를 TDI에서 또 실으면 따로 한 줄</li>
               <li><code>충주당/울산당 2회전</code> → 둘째 탕 줄이 따로 있으면 TDI 두 번, 없으면 다른 곳 2회전</li>
-              <li><code>익착</code> → 다음 날 착, 시간 제한 없음 · <code>2조 1537저순도</code> → 2조 고정</li>
+              <li>한정 배차 글(<code>3611 본공장 / KCC대죽</code>)을 통째로 붙여넣어도 <b>TDI 줄만</b> 골라 넣음</li>
+          <li><code>익착</code> → 다음 날 착, 시간 제한 없음 · <code>2조 1537저순도</code> → 2조 고정</li>
             </ul>
           </div>
           <div>
@@ -522,7 +523,7 @@ function parseLine(raw){
   const jeo=/저순도/.test(L);
   const loadOnly=/상차만/.test(L);
   const twoElse=/2\s*회전/.test(L);
-  L=L.replace(/\d+\s*%|\d+\s*개|전상|상차(?!만)/g," ").replace(/저순도|상차만|2\s*회전|두\s*군데|\d?\s*착/g," ").replace(/([가-힣])\d+(?=\s|후|$)/g,"$1").replace(/당(?=\s*\/|\s*$)/g,"").replace(/[:：,.()]/g," ")
+  L=L.replace(/\(\s*\d\s*착\s*\)|\d+\s*톤|\d+\s*%|\d+\s*개|전상|상차(?!만)/g," ").replace(/저순도|상차만|2\s*회전|두\s*군데|\d?\s*착/g," ").replace(/([가-힣])\d+(?=\s|후|$)/g,"$1").replace(/당(?=\s*\/|\s*$)/g,"").replace(/[:：,.()]/g," ")
      .replace(/^\s*\/|\/\s*$/g,"").replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim();
   // "나주후 충주" → 이번에 실은 건 나주로. 충주는 다음 일 (TDI에서 또 실으면 따로 한 줄이 있음)
   let place=L,dr=drive;
@@ -542,6 +543,10 @@ function parsePaste(text,defCo){
   const lines=[];
   for(const raw of (text||"").split(/\r?\n/)){
     if(/^\s*[*※]/.test(raw))continue;   // "* 4693 본공장…" 같은 메모 줄은 건너뜀
+    // 한정 배차 글 "3611 본공장 / KCC대죽": TDI에서 싣는 줄만, "광진화학당진 / 5294"(익착 하차)는 건너뜀
+    {const m=raw.match(/^\s*(\d{4})\s+([^\s\/\d][^\/]*?)\s*\/\s*(.*)$/);
+     if(m){if(!/tdi/i.test(m[2]))continue;lines.push(m[1]+" / "+m[3]);continue}
+     if(/^\s*[^\d\s][^\/]*\/\s*\d{4}\s*$/.test(raw))continue}
     for(const seg of raw.split(/\s+(?=\d{1,2}\s*조\s*\d{4})/)){   // "13조 1537 … 14조 3047 …"
       // "13조 9400 진천,1991 서천" → 차마다 하차지가 따로면 나눔
       const m=seg.match(/^\s*(\d{1,2}\s*조\s*[:：.]?)/);const parts=seg.split(/\s*,\s*(?=\d{4})/);
