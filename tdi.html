@@ -418,7 +418,7 @@ const SAMPLE_TEXT=`한정
 let st=null;
 try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const fresh=!st||!Array.isArray(st.reqs);
-if(fresh)st={am:"",day:"",pm:"",note:"",cutoff:"",lastMode:"auto",jeo:true,showReasons:true,rule:"first",load:50,rest:20,restMode:"once",cos:DEF_COS.slice(),reqs:[],seq:1,pasteCo:0};
+if(fresh)st={am:"",day:"",pm:"",note:"",cutoff:"",lastMode:"auto",jeo:true,showReasons:false,rule:"first",load:50,rest:20,restMode:"once",cos:DEF_COS.slice(),reqs:[],seq:1,pasteCo:0};
 st.cos=(st.cos||DEF_COS).map((c,k)=>/^예시[BCD]$/.test(c)?DEF_COS[k]:c);
 if(!Array.isArray(st.coAlias))st.coAlias=DEF_ALIAS.slice();
 if(!/해성/.test(st.coAlias[2]||""))st.coAlias[2]=(st.coAlias[2]?st.coAlias[2]+", ":"")+"해성";
@@ -455,7 +455,8 @@ if(st.placesRev<5){const c=st.places.find(x=>x.name==="청주");if(c&&!/제이�
 delete st.dests;
 if(!["first","far"].includes(st.rule))st.rule="first";
 if(st.slack==null)st.slack=180;
-if(st.lunchGap==null)st.lunchGap=true;   // 7조부터 점심시간: 카톡 글에서 6조 뒤 한 칸 띄움
+if(st.lunchGap==null)st.lunchGap=true;
+if(!st.noReasonsSet){st.showReasons=false;st.noReasonsSet=1}   // 카톡 글에 "☆순번 조정☆"은 기본으로 안 붙임   // 7조부터 점심시간: 카톡 글에서 6조 뒤 한 칸 띄움
 if(!st.slackSeason){if(st.slack===120)st.slack=180;st.slackSeason=1}   // 11월 염산 성수기: 3시간까지 늦어도 괜찮음
 if(st.workPer==null)st.workPer=60;
 if(st.splitWork==null)st.splitWork=30;
