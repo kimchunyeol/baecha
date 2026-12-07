@@ -234,7 +234,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
         <p class="label">① 단톡방 글 붙여넣기</p>
         <button type="button" class="small" id="clearPaste">글 지우기</button>
       </div>
-      <textarea id="paste" rows="8" placeholder="한정&#10;3611 / 금성 17시&#10;7577 / 상차만&#10;&#10;한화&#10;1조 7489 나주후 당진&#10;3조 8592 영천 13시&#10;&#10;혜성&#10;1596 시흥 9시 1조"></textarea>
+      <textarea id="paste" rows="5" placeholder="여기에 단톡방 글을 붙여넣으세요"></textarea>
       <div class="row" style="align-items:end">
         <label class="field" style="flex:1 1 180px"><span>회사 이름이 없는 글은 이 회사로</span><select id="pasteCo"></select></label>
         <button type="button" class="primary" id="addPaste">요청 목록에 넣기</button>
@@ -973,8 +973,9 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-reply]");i
 $("copyRules").onclick=()=>copyText(rulesText(),"기준 글 복사됨 · 단톡방에 공유해 보세요");
 
 // 처음 열었거나 예전 예시(10월 29일)가 남아 있으면 11월 11일 예시로
-if(fresh||st.sample){st.reqs=[];st.seq=1;st.date="2026-11-11";addFromText(SAMPLE_TEXT,0);st.sample=true;
-  if(!st.notes.some(n=>n.on))st.notes[0].on=true}
+// 예시는 쓰지 않음: 예전 예시가 남아 있으면 비움
+if(st.sample){st.reqs=[];st.sample=false;st.date=""}
+if(fresh&&!st.notes.some(n=>n.on))st.notes[0].on=true;
 if(!st.sample&&(!st.date||st.date<dayStr(1)))st.date=dayStr(1);
 buildStatic();fillTop();buildPlaces();buildNotes();buildReqs();bindReqBtns();renderLive();
 </script>
