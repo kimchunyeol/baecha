@@ -366,12 +366,13 @@ const DEF_PLACES=[
   ["금성",300,""],["한수",240,""],["익산",120,"창대"],["대죽",270,"KCC, 대산"],["당진",240,"광진"],["삼주당진",240,"","20:00",null],
   ["포항",240,"대경"],["영천",210,""],["진천",230,"수정"],["충주",280,"천보"],["인천",300,"이영, ES케미칼"],
   ["시흥",270,""],["화성",290,"대성스틸"],["부산",180,""],["나주",90,""],["울산",180,""],["군산",180,""],["코솔텍",240,""],
-  ["파주",330,""],["대구",180,""],["GS칼텍스",30,"GS"],["코리아써키트",300,"코리아, 이미지, 수처리","17:30",90],["물류탱크",300,""],["안산",295,""],["시내",30,"여수"],["청주",225,""],["대우선재",280,"대우선제, 신니"],["에코파크",150,"정읍"],
+  ["파주",330,""],["대구",180,""],["GS칼텍스",30,"GS"],["코리아써키트",300,"코리아, 이미지, 수처리","17:30",90],["물류탱크",300,"물류"],["안산",295,""],["시내",30,"여수"],["청주",225,""],["대우선재",280,"대우선제, 신니"],["에코파크",150,"정읍, 한국바이오"],
   // 3~10월 거래명세서 거리(왕복 ÷ 2, 시속 70km 정도)로 추가
   ["신송식품",230,"신송"],["육인테크",295,"육인"],["에스엔",295,""],["GS이앤알",290,"GS이엔알"],["BMB",295,"BMB2"],
   ["동광산업",295,"동광"],["삼주시화",295,"시화"],["미주석문",265,"석문, 미주"],["지인전자",285,"세종, 지인"],["영주",325,"SK스페셜티"],
   // 11월 거래명세서: 동부 당진(KG스틸) 왕복 602km, 세창스틸 왕복 713km
-  ["동부당진",260,"KG스틸, 동부"],["세창스틸",305,"세창"]
+  ["동부당진",260,"KG스틸, 동부"],["세창스틸",305,"세창"],
+  ["진주",100,""],["서천",170,""],["오산",280,""],["천안",230,""]
 ].map(([name,drive,alias,close="",work=null])=>({name,drive,alias,close,work}));
 const DEF_NOTES=[
   "☆점심시간 없이 연속 상차☆",
@@ -436,6 +437,8 @@ if(st.placesRev<3){   // 거래명세서 거리로 보정: 충주·신니 651km,
   const set=(n,from,to)=>{const p=st.places.find(x=>x.name===n);if(p&&p.drive===from)p.drive=to};
   set("충주",270,280);set("대우선재",270,280);set("진천",240,230);set("화성",310,290);set("안산",270,295);
   st.placesRev=3}
+if(st.placesRev<4){const f=n=>st.places.find(x=>x.name===n);const add=(p,a)=>{if(p&&!(p.alias||"").includes(a))p.alias=(p.alias?p.alias+", ":"")+a};
+  add(f("에코파크"),"한국바이오");add(f("물류탱크"),"물류");st.placesRev=4}
 {const u=st.places.find(p=>p.name==="울산");if(u&&u.drive===210)u.drive=180}
 // 삼주 당진공장은 따로 (20시 마감)
 {const dj=st.places.find(p=>p.name==="당진");if(dj&&/삼주/.test(dj.alias||""))dj.alias=dj.alias.replace(/삼주\s*,?\s*/,"").trim()}
@@ -497,13 +500,14 @@ function readDate(line){
   return null;
 }
 function parseLine(raw){
-  let L=raw.replace(/[*☆★]/g," ").trim();
+  const star=/[☆★]|시간\s*엄수/.test(raw);   // 별표·시간엄수 = 무조건 그 조, 그 시간
+  let L=raw.replace(/[*☆★]/g," ").replace(/시간\s*엄수/g," ").trim();
   const cars=[];L.replace(/(^|[^\d:])(\d{4})(?!\d)/g,(a,b,c)=>{cars.push(c);return a});
   if(!cars.length)return null;
   cars.forEach(c=>{L=L.replace(c," ")});   // 차번을 먼저 빼야 "6426 시흥"이 26시로 안 읽힘
   let w=null,drive=null,arr="",t;
   const nextDay=/익착/.test(L);L=L.replace(/익착/g," ");
-  if(t=L.match(/(\d{1,2})\s*~\s*(\d{1,2})\s*시/)){if(+t[2]<=24)arr=`${p2(+t[2])}:00`;L=L.replace(t[0]," ")}   // "13~14시" → 14시까지
+  if(t=L.match(/(\d{1,2})\s*시?\s*~\s*(\d{1,2})\s*시/)){if(+t[2]<=24)arr=`${p2(+t[2])}:00`;L=L.replace(t[0]," ")}   // "13~14시" → 14시까지
   if(t=L.match(/(\d+(?:\.\d+)?)\s*시간(?:\s*(\d+)\s*분)?/)){drive=Math.round(+t[1]*60)+(+t[2]||0);L=L.replace(t[0]," ")}
   if(t=L.match(/(\d{1,2})\s*조/)){if(+t[1]>=1&&+t[1]<=N)w=+t[1];L=L.replace(t[0]," ")}
   // "정읍 13시+삼주당진": 시간은 그 시간이 붙은 곳 기준
@@ -512,7 +516,7 @@ function parseLine(raw){
   const jeo=/저순도/.test(L);
   const loadOnly=/상차만/.test(L);
   const twoElse=/2\s*회전/.test(L);
-  L=L.replace(/저순도|상차만|2\s*회전|두\s*군데|\d?\s*착/g," ").replace(/([가-힣])\d+(?=\s|후|$)/g,"$1").replace(/당(?=\s*\/|\s*$)/g,"").replace(/[:：,.()]/g," ")
+  L=L.replace(/\d+\s*%|\d+\s*개|전상|상차(?!만)/g," ").replace(/저순도|상차만|2\s*회전|두\s*군데|\d?\s*착/g," ").replace(/([가-힣])\d+(?=\s|후|$)/g,"$1").replace(/당(?=\s*\/|\s*$)/g,"").replace(/[:：,.()]/g," ")
      .replace(/^\s*\/|\/\s*$/g,"").replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim();
   // "나주후 충주" → 이번에 실은 건 나주로. 충주는 다음 일 (TDI에서 또 실으면 따로 한 줄이 있음)
   let place=L,dr=drive;
@@ -520,20 +524,34 @@ function parseLine(raw){
   if(two){const a=two[1].trim(),b=two[2].trim();place=`${a} (후 ${b})`;if(dr==null)dr=placeDrive(a)}
   else if(dr==null)dr=placeDrive(L.split("/")[0]);
   if(loadOnly)place="상차만";
+  place=place.replace(/\s*후\s*$/,"");   // "진주후", "여수후" (뒤 일이 안 적힌 경우)
   if(nextDay){place=place?place+" (익착)":"익착";arr=""}
   let arrDrive=null;
   if(arrPart>=0&&arr){const part=place.split("+")[arrPart]||"";const p=findPlace(part);if(p&&p.drive!=null)arrDrive=p.drive+arrPart*st.splitWork}
-  const out=cars.map(no=>({no,want:w,place,drive:dr,arr,arrDrive,early:twoElse,pin:jeo&&w===2}));   // "2조 1537저순도" → 2조 고정
+  const out=cars.map(no=>({no,want:w,place,drive:dr,arr,arrDrive,early:twoElse,pin:(jeo&&w===2)||(star&&w!=null)}));   // 저순도 2조, 별표 차는 그 조에 고정
   return {items:out,jeo};
 }
 function parsePaste(text,defCo){
   const out=[];let date=null,co=defCo,jeo=false;
   const lines=[];
-  for(const raw of (text||"").split(/\r?\n/))lines.push(...raw.split(/\s+(?=\d{1,2}\s*조\s*\d{4})/));   // "13조 1537 … 14조 3047 …"
+  for(const raw of (text||"").split(/\r?\n/)){
+    if(/^\s*[*※]/.test(raw))continue;   // "* 4693 본공장…" 같은 메모 줄은 건너뜀
+    for(const seg of raw.split(/\s+(?=\d{1,2}\s*조\s*\d{4})/)){   // "13조 1537 … 14조 3047 …"
+      // "13조 9400 진천,1991 서천" → 차마다 하차지가 따로면 나눔
+      const m=seg.match(/^\s*(\d{1,2}\s*조\s*[:：.]?)/);const parts=seg.split(/\s*,\s*(?=\d{4})/);
+      if(m&&parts.length>1&&parts.every(x=>/\d{4}/.test(x)&&/[가-힣]/.test(x.replace(/\d{1,2}\s*조/,""))))
+        parts.forEach((x,k)=>lines.push(k?m[1]+" "+x:x));
+      else lines.push(seg);
+    }
+  }
   for(const raw of lines){
     const line=raw.trim();if(!line)continue;
     const r=parseLine(line);
-    if(!r){const d=readDate(line);if(d)date=d;const c=findCo(line);if(c!=null)co=c;continue}
+    if(!r){
+      if(/[☆★]|시간\s*엄수/.test(line)){const last=out[out.length-1];if(last&&last.want!=null)last.pin=true;continue}   // 다음 줄의 "시간엄수☆"
+      const d=readDate(line);if(d)date=d;const c=findCo(line);if(c!=null)co=c;
+      else if(/TDI|순번/.test(line))co=defCo;   // "12/8(화) TDI 순번 요청드려요" = 한정(기본 회사) 글
+      continue}
     if(r.jeo)jeo=true;
     r.items.forEach(it=>out.push({...it,co}));
   }
