@@ -659,12 +659,17 @@ function assign(){
     return true;
   }
 
-  let queue=[...G[0],...G[1],...G[2],...G[3],...G[4]];
-  for(let pass=0;pass<5&&queue.length;pass++){
-    const next=[];for(const i of queue)if(!placeOne(i))next.push(i);
-    if(next.length===queue.length){next.forEach(i=>{res[i].status="none";res[i].reason="첫 탕 자리가 없어요"});break}
-    queue=next;
-  }
+  const run=list=>{let queue=list;
+    for(let pass=0;pass<5&&queue.length;pass++){
+      const next=[];for(const i of queue)if(!placeOne(i))next.push(i);
+      if(next.length===queue.length){next.forEach(i=>{res[i].status="none";res[i].reason="첫 탕 자리가 없어요"});break}
+      queue=next;
+    }};
+  run([...G[0],...G[1]]);   // 고정·2회전 차를 먼저 넣고
+  // 도착 시간 차: 지금 남은 자리 중 '제시간에 닿는 조'가 적은 차부터. 어차피 제시간이 안 되는 차는 맨 뒤 (12/8: 4649가 3조를 받아야 함)
+  const onAvail=i=>{const e=es(i);if(e===null)return 99;let c=0;for(let s=0;s<N;s++)if(START[s]>=e&&free(s)&&aOK(i,s)&&ontime(i,s))c++;return c||99};
+  G[2].sort((a,b)=>cmp([R[a].late?1:0,onAvail(a),info[a].due,a],[R[b].late?1:0,onAvail(b),info[b].due,b]));
+  run([...G[2],...G[3],...G[4]]);
   occ.forEach(a=>a.sort((x,y)=>(isACar(R[y].no)-isACar(R[x].no))||x-y));   // 안쪽(A) 차를 앞에
   return {occ,res,info,cap};
 }
