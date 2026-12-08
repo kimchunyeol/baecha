@@ -369,7 +369,7 @@ const DEF_ALIAS=["한정","한화","해성",""];
 // 처음 값은 거리로 잡은 대략의 시간 (TDI → 하차지)
 const DEF_PLACES=[
   ["금성",300,""],["한수",240,""],["익산",120,"창대"],["대죽",270,"KCC, 대산"],["당진",240,"광진"],["삼주당진",240,"","20:00",null],
-  ["포항",240,"대경"],["영천",210,""],["진천",230,"수정"],["충주",280,"천보"],["인천",300,"이영, ES케미칼"],
+  ["포항",240,"대경"],["영천",210,""],["진천",230,"수정"],["충주",280,"천보"],["인천",300,"이영, ES케미칼, 청라"],
   ["시흥",270,""],["화성",290,"대성스틸"],["부산",180,""],["나주",90,""],["울산",180,""],["군산",180,""],["코솔텍",240,""],
   ["파주",330,""],["대구",180,""],["GS칼텍스",30,"GS"],["코리아써키트",300,"코리아, 이미지, 수처리","17:30",90],["물류탱크",300,"물류"],["안산",295,""],["시내",30,"여수"],["청주",225,"한국제이씨씨, 제이씨씨, JCC"],["대우선재",280,"대우선제, 신니"],["에코파크",150,"정읍, 한국바이오"],
   // 3~10월 거래명세서 거리(왕복 ÷ 2, 시속 70km 정도)로 추가
@@ -444,7 +444,9 @@ if(st.placesRev<3){   // 거래명세서 거리로 보정: 충주·신니 651km,
   st.placesRev=3}
 if(st.placesRev<4){const f=n=>st.places.find(x=>x.name===n);const add=(p,a)=>{if(p&&!(p.alias||"").includes(a))p.alias=(p.alias?p.alias+", ":"")+a};
   add(f("에코파크"),"한국바이오");add(f("물류탱크"),"물류");st.placesRev=4}
+if(st.placesRev<6){const c=st.places.find(x=>x.name==="인천");if(c&&!/청라/.test(c.alias||""))c.alias=(c.alias?c.alias+", ":"")+"청라";}
 if(st.placesRev<5){const c=st.places.find(x=>x.name==="청주");if(c&&!/제이씨씨/.test(c.alias||""))c.alias=(c.alias?c.alias+", ":"")+"한국제이씨씨, 제이씨씨, JCC";st.placesRev=5}
+if(st.placesRev<6)st.placesRev=6;
 {const u=st.places.find(p=>p.name==="울산");if(u&&u.drive===210)u.drive=180}
 // 삼주 당진공장은 따로 (20시 마감)
 {const dj=st.places.find(p=>p.name==="당진");if(dj&&/삼주/.test(dj.alias||""))dj.alias=dj.alias.replace(/삼주\s*,?\s*/,"").trim()}
@@ -524,7 +526,7 @@ function parseLine(raw){
   const jeo=/저순도/.test(L);
   const loadOnly=/상차만/.test(L);
   const twoElse=/2\s*회전/.test(L);
-  L=L.replace(/\(\s*\d\s*착\s*\)|\d+\s*톤|\d+\s*%|\d+\s*개|전상|상차(?!만)/g," ").replace(/저순도|상차만|2\s*회전|두\s*군데|\d?\s*착/g," ").replace(/([가-힣])\d+(?=\s|후|$)/g,"$1").replace(/당(?=\s*\/|\s*$)/g,"").replace(/[:：,.()]/g," ")
+  L=L.replace(/나눠\s*주기|나눠\s*넣기|\(\s*\d\s*착\s*\)|\d+\s*톤|\d+\s*%|\d+\s*개|전상|상차(?!만)/g," ").replace(/저순도|상차만|2\s*회전|두\s*군데|\d?\s*착/g," ").replace(/([가-힣])\d+(?=\s|후|$)/g,"$1").replace(/당(?=\s*\/|\s*$)/g,"").replace(/[:：,.()]/g," ")
      .replace(/^\s*\/|\/\s*$/g,"").replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim();
   // "나주후 충주" → 이번에 실은 건 나주로. 충주는 다음 일 (TDI에서 또 실으면 따로 한 줄이 있음)
   let place=L,dr=drive;
@@ -558,7 +560,9 @@ function parsePaste(text,defCo){
   }
   for(const raw of lines){
     const line=raw.trim();if(!line)continue;
-    const r=parseLine(line);
+    let r=parseLine(line);
+    // "1596 에어리퀴드 여수 3조" 다음 줄 "미주석문 21시착 7조"처럼 차번 없이 조가 있으면 앞 차의 다음 탕
+    if(!r&&/\d{1,2}\s*조/.test(line)&&out.length&&!/TDI|순번|요청/.test(line))r=parseLine(out[out.length-1].no+" "+line);
     if(!r){
       if(/[☆★]|시간\s*엄수/.test(line)){const last=out[out.length-1];if(last&&last.want!=null)last.pin=true;continue}   // 다음 줄의 "시간엄수☆"
       const d=readDate(line);if(d)date=d;const c=findCo(line);if(c!=null)co=c;
