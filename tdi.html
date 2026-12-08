@@ -69,8 +69,17 @@ button.big{padding:11px 18px;font-size:16px}
 .chip .mk{font-size:11px;font-family:var(--sans);font-weight:700;color:var(--mv)}
 button.chip{cursor:pointer;line-height:1.5}
 button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
-.mvbtns{display:inline-flex;gap:4px;margin-left:4px;vertical-align:middle}
-.mvbtns button{padding:2px 10px;font-size:14px;line-height:1.4}
+.tray{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin:6px 0;border:1px dashed var(--line,#ccc);border-radius:10px}
+.tray b{font-size:13px;margin-right:4px}
+.picker{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel,#fff);border-top:2px solid var(--ink,#222);box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:12px 12px calc(12px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto}
+.picker .ptitle{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}
+.picker .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.picker .grid button{display:flex;flex-direction:column;align-items:flex-start;padding:6px 8px;text-align:left;line-height:1.25;min-height:48px}
+.picker .grid button small{font-size:11px;color:var(--muted);font-family:var(--mono,monospace)}
+.picker .grid button.full{opacity:.75;border-style:dashed}
+.picker .grid button.cur{outline:2px solid var(--ink,#222)}
+.picker .grid button:disabled{opacity:.35}
+.picker .row2{display:flex;gap:8px;margin-top:10px}
 .manualbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:8px;padding:6px 10px;font-size:13px}
 /* 요청 목록 */
 .reqs{display:grid;gap:8px}
@@ -167,7 +176,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
               <li>요청 목록 <b>모두 지우기</b> → 날짜가 내일인지 확인</li>
               <li>단톡방 요청 글을 회사 줄(한정·한화·혜성·비봉)까지 <b>통째로 붙여넣기</b></li>
               <li>요청 목록에서 <b>"걸리는 시간을 몰라요"</b>가 뜬 차 확인 → 지역표에 추가</li>
-              <li>순번표 훑어보기 → 필요한 차는 <b>눌러서 ▲▼로 조정</b></li>
+              <li>순번표 훑어보기 → <b>차번을 눌러 조 번호를 고르면</b> 그 조로 감. "아직 조 없는 차"도 눌러서 조 정하기</li>
               <li>오늘 저순도 있는지 체크, 참고사항 체크</li>
               <li><b>카톡용 복사</b> → 단톡방에 올리기</li>
             </ol>
@@ -313,13 +322,17 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
         <div class="btns" style="gap:4px 14px">
           <label style="font-size:14px;font-weight:500"><input type="checkbox" id="jeo"> 오늘 저순도 있음 (2조)</label>
           <label style="font-size:14px;font-weight:500"><input type="checkbox" id="lunchGap"> 7조부터 점심 (한 칸 띄우기)</label>
+          <label style="font-size:14px;font-weight:500"><input type="checkbox" id="autoMode"> 자동 배치 (거리·시간)</label>
         </div>
       </div>
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
-      <p class="hint">차번을 누르면 <b>▲ ▼</b>로 한 조씩 위아래로 옮길 수 있어요. 옮긴 차는 그 자리에 고정되고, 꽉 찬 조로 옮기면 그 조의 차와 자리를 바꿔요.</p>
+      <p class="hint" id="modeHint"></p>
+      <p class="hint"><b>차번을 누르면</b> 아래에 조 번호가 나와요. 원하는 조를 누르면 그 조로 가요. 꽉 찬 조를 누르면 그 조의 차와 자리를 바꿔요.</p>
       <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
+      <div class="tray" id="tray" hidden></div>
       <div class="board" id="board"></div>
+      <div class="picker" id="picker" hidden role="dialog" aria-label="조 고르기"></div>
     </section>
 
     <section class="panel sec" aria-label="카톡 미리보기">
@@ -460,6 +473,7 @@ delete st.dests;
 if(!["first","far"].includes(st.rule))st.rule="first";
 if(st.slack==null)st.slack=180;
 if(st.lunchGap==null)st.lunchGap=true;
+if(st.autoMode==null)st.autoMode=false;   // 기본: 신청한 조 그대로 (거리·시간으로 섞지 않음)
 if(!st.noReasonsSet){st.showReasons=false;st.noReasonsSet=1}   // 카톡 글에 "☆순번 조정☆"은 기본으로 안 붙임   // 7조부터 점심시간: 카톡 글에서 6조 뒤 한 칸 띄움
 if(!st.slackSeason){if(st.slack===120)st.slack=180;st.slackSeason=1}   // 11월 염산 성수기: 3시간까지 늦어도 괜찮음
 if(st.workPer==null)st.workPer=60;
@@ -621,6 +635,21 @@ function assign(){
   const hasNext=i=>prev.some(j=>j===i)?0:1;
   G[4].sort((a,b)=>cmp([R[a].late||yieldy(a)?1:0,ea(a),hasNext(a),-(info[a].d||0),a],[R[b].late?1:0,ea(b),hasNext(b),-(info[b].d||0),b]));
   const put=(i,s)=>{occ[s].push(i);res[i].slot=s;done.add(i)};
+  if(!st.autoMode){   // 손으로 짜기: 신청한 조 그대로. 거리·시간으로 섞지 않음
+    const wi=idx.filter(i=>info[i].w!=null);
+    const ord=[...wi.filter(i=>R[i].pin),...wi.filter(i=>!R[i].pin&&!R[i].late),...wi.filter(i=>!R[i].pin&&R[i].late)];
+    for(const i of ord){const w=info[i].w;
+      if(R[i].pin){put(i,w);res[i].status="pin";if(occ[w].length>cap(w))res[i].reason="칸이 넘침";continue}
+      if(free(w)&&aOK(i,w)){put(i,w);res[i].status="ok";continue}
+      const why=!free(w)?`${w+1}조가 다 참`:(st.jeo&&w===1&&!isJeo(i))?"2조는 저순도 자리":`${w+1}조에 A자리 차가 있어 같이 못 실음`;
+      const c=[];for(let s=0;s<N;s++)if(free(s)&&aOK(i,s))c.push(s);
+      if(!c.length){res[i].status="none";res[i].reason=why;continue}
+      c.sort((a,b)=>Math.abs(a-w)-Math.abs(b-w)||b-a);put(i,c[0]);res[i].status="moved";res[i].reason=why+", 가까운 빈 조";
+    }
+    idx.filter(i=>info[i].w==null).forEach(i=>{res[i].status="wait";res[i].reason="조를 정해 주세요"});
+    occ.forEach(a=>a.sort((x,y)=>(isACar(R[y].no)-isACar(R[x].no))||x-y));
+    return {occ,res,info,cap};
+  }
   const firstFrom=e=>{for(let s=0;s<N;s++)if(START[s]>=e)return s+1;return N};
 
   function whyNot(i,w,e){
@@ -783,7 +812,7 @@ function buildStatic(){
 
 function fillTop(){
   ["date","am","day","pm","note","cutoff"].forEach(k=>$(k).value=st[k]||"");
-  $("lastMode").value=st.lastMode;$("aCars").value=st.aCars.join(", ");$("jeo").checked=st.jeo;$("lunchGap").checked=st.lunchGap;$("showReasons").checked=st.showReasons;$("rule").value=st.rule;
+  $("lastMode").value=st.lastMode;$("aCars").value=st.aCars.join(", ");$("jeo").checked=st.jeo;$("lunchGap").checked=st.lunchGap;$("autoMode").checked=st.autoMode;$("showReasons").checked=st.showReasons;$("rule").value=st.rule;
   $("load").value=st.load;$("rest").value=st.rest;$("restMode").value=st.restMode;$("slack").value=st.slack;
   $("sampleBanner").hidden=!st.sample;
 }
@@ -798,6 +827,7 @@ function renderLive(){
     else if(x.status==="pin")h=`<b>${x.slot+1}조 고정</b>`+(x.reason?` <span class="late">${x.reason}</span>`:"");
     else if(x.status==="moved")h=`<b class="mv">${r.want}조 → ${x.slot+1}조</b> <small>${esc(x.reason)}</small>`;
     else if(x.status==="auto")h=`<b>${x.slot+1}조</b> <small>${esc(x.reason)}</small>`;
+    else if(x.status==="wait")h=`<b class="mv">조 없음</b> <small>순번표에서 차번을 눌러 조를 정해 주세요</small>`;
     else h=`<b class="late">자리 없음</b> <small>${esc(x.reason)}</small>`;
     if(x.slot!=null&&f.d!=null){const a0=arrive(x.slot,f.d),a=arrive(x.slot,f.dd??f.d);h+=` · ${fmt(a0)} 도착 예상`+(f.dd!==f.d&&f.due!=null?` (시간 붙은 곳 ${fmt(a)})`:"");
       if(f.due!=null&&f.hard)h+=a<=f.due?` <span class="okc">✓ 마감 맞춤 (${fmt(f.due)}까지 도착)</span>`:` <span class="late">마감에 늦음 (${fmt(f.due)}까지 도착해야 함)</span>`;
@@ -817,15 +847,18 @@ function renderLive(){
       if(f.d!=null)sm+=` → ${fmt(arrive(s,f.d))}`;
       if(f.due!=null&&f.dd!=null){const a=arrive(s,f.dd);sm+=a<=f.due?` (지정 ${fmt(f.due)})`:` <span class="${a<=f.due+st.slack?"mv":"late"}">(지정 ${fmt(f.due)})</span>`}
       const sel=picked===r.id;
-      const btns=sel?`<span class="mvbtns"><button type="button" data-mv="-1" aria-label="${esc(r.no)} 한 조 위로"${s===0?" disabled":""}>▲</button><button type="button" data-mv="1" aria-label="${esc(r.no)} 한 조 아래로"${s===N-1?" disabled":""}>▼</button></span>`:"";
-      return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 옮기기" aria-pressed="${sel}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}${mk}</button>${btns}</span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
+      return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 조 바꾸기" aria-pressed="${sel}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}${mk}</button></span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
     if(s===1&&st.jeo)cars.push(`<span class="car"><span class="chip jeo">저순도</span></span>`);
     const over=A.occ[s].length>A.cap(s)||A.occ[s].filter(i=>isACar(st.reqs[i].no)).length>1;   // 칸 넘침 또는 A자리 차 두 대
     b+=`<div class="slot${s>=last?" off":""}${over?" over":""}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
   }
   $("board").innerHTML=b;
+  const wait=st.reqs.map((r,i)=>[r,A.res[i]]).filter(([r,x])=>r.no&&x.slot==null);
+  $("tray").hidden=!wait.length;
+  $("tray").innerHTML=`<b>아직 조 없는 차 ${wait.length}대</b>`+wait.map(([r])=>`<button type="button" class="chip c${r.co}${picked===r.id?" sel":""}" data-pick="${r.id}" aria-pressed="${picked===r.id}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}</button>${r.place?`<small>${esc(r.place)}</small>`:""}`).join(" ");
+  renderPicker(A);
   const nm=st.reqs.filter(r=>r.manual).length;
-  $("manualBar").hidden=!nm;$("manualTxt").textContent=`직접 옮긴 차 ${nm}대`;
+  $("manualBar").hidden=!nm;$("modeHint").textContent=st.autoMode?"자동 배치 켜짐: 도착 시간·거리·2회전을 보고 앱이 조를 옮겨요.":"자동 배치 꺼짐: 신청한 조 그대로 넣어요. 조 없는 차는 위 '아직 조 없는 차'에 모여요.";$("manualTxt").textContent=`직접 옮긴 차 ${nm}대`;
   $("jeoHint").textContent=st.jeo?"2조는 저순도 단독 상차예요. 다른 차는 넣지 않아요.":"저순도 없음: 2조도 차 2대가 들어가는 일반 조예요.";
   $("out").textContent=kakao(A);
   $("slackTxt").textContent=st.slack%60?`${Math.floor(st.slack/60)}시간 ${st.slack%60}분`.replace(/^0시간 /,""):`${st.slack/60}시간`;
@@ -836,24 +869,44 @@ function renderLive(){
 
 /* ---------- 직접 옮기기 ---------- */
 let picked=null;
-function moveCar(id,dir){
+function renderPicker(A){
+  const el=$("picker");const i=st.reqs.findIndex(r=>r.id===picked);
+  if(picked==null||i<0){el.hidden=true;el.innerHTML="";return}
+  const me=st.reqs[i],cur=A.res[i].slot,jeoMe=/저순도/.test(me.place||"");
+  let g="";
+  for(let s=0;s<N;s++){
+    const others=A.occ[s].filter(j=>j!==i).map(j=>st.reqs[j].no);if(s===1&&st.jeo)others.push("저순도");
+    const full=A.occ[s].filter(j=>j!==i).length>=A.cap(s);
+    const no=st.jeo&&s===1&&!jeoMe;
+    g+=`<button type="button" data-to="${s}" class="${s===cur?"cur ":""}${full?"full":""}"${no?" disabled":""}><b>${s+1}조</b><small>${esc(others.join("·")||"빈 자리")}</small></button>`;
+  }
+  el.innerHTML=`<div class="ptitle"><span>${esc(me.no)} ${cur!=null?`(지금 ${cur+1}조)`:"(조 없음)"} → 몇 조로?</span><button type="button" class="small" data-to="close">닫기</button></div>
+    <div class="grid">${g}</div>
+    <div class="row2">${cur!=null?`<button type="button" class="small" data-to="out">조에서 빼기</button>`:""}<span class="hint" style="margin:0">점선 = 꽉 찬 조 (누르면 자리 바꿈)</span></div>`;
+  el.hidden=false;
+}
+function setSlot(id,t){
   const A=assign();const i=st.reqs.findIndex(r=>r.id===id);if(i<0)return;const me=st.reqs[i];
-  const s=A.res[i].slot;if(s==null)return;
-  const fixed=j=>st.reqs[j].pin&&!st.reqs[j].manual;   // 원래 고정된 차(저순도 등)는 밀어내지 않음
-  let t=s+dir;
-  const jeoOnly=t=>st.jeo&&t===1&&!/저순도/.test(me.place||"");   // 저순도 단독 조는 건너뜀
-  while(t>=0&&t<N&&(jeoOnly(t)||(A.occ[t].length>=A.cap(t)&&A.occ[t].every(fixed))))t+=dir;   // 고정 차만 있는 조는 건너뜀
-  if(t<0||t>=N){toast("더 옮길 수 있는 조가 없어요");return}
-  const pinTo=(r,slot)=>{if(!r.manual){r.want0=r.want;r.pin0=!!r.pin}r.want=slot+1;r.pin=true;r.manual=true};
-  if(A.occ[t].length>=A.cap(t)){   // 꽉 찬 조면 자리 바꿈: 방금 바꾼 짝 → 직접 옮기지 않은 차 → 나머지 (고정 차 제외)
-    const occ=A.occ[t].filter(j=>!fixed(j)).map(j=>st.reqs[j]);
-    const v=occ.find(r=>r.id===me.partner||r.partner===me.id)||occ.filter(r=>!r.manual).at(-1)||occ.at(-1);
-    pinTo(v,s);v.partner=me.id;me.partner=v.id}
-  else delete me.partner;
+  const s=A.res[i].slot;
+  const keep=r=>{if(!r.manual){r.want0=r.want;r.pin0=!!r.pin}r.manual=true};
+  const pinTo=(r,slot)=>{keep(r);if(slot==null){r.want=null;r.pin=false}else{r.want=slot+1;r.pin=true}};
+  const done=msg=>{picked=null;st.sample=false;buildReqs();renderLive();toast(msg)};
+  if(t==null){pinTo(me,null);delete me.partner;return done(`${me.no} 조에서 뺐어요`)}
+  if(t===s){picked=null;renderLive();return}
+  if(st.jeo&&t===1&&!/저순도/.test(me.place||"")){toast("2조는 저순도 단독 자리예요");return}
+  const fixed=j=>st.reqs[j].pin&&!st.reqs[j].manual;
+  const occ=A.occ[t].filter(j=>j!==i);
+  let swapped="";
+  if(occ.length>=A.cap(t)){   // 꽉 찬 조: 그 조의 차와 자리 바꿈 (원래 고정 차는 안 건드림)
+    const cand=occ.filter(j=>!fixed(j)).map(j=>st.reqs[j]);
+    if(!cand.length){toast(`${t+1}조는 고정 차로 꽉 찼어요`);return}
+    const v=(isACar(me.no)&&cand.find(r=>isACar(r.no)))||cand.find(r=>r.id===me.partner||r.partner===me.id)||cand.filter(r=>!r.manual).at(-1)||cand.at(-1);
+    pinTo(v,s);v.partner=me.id;me.partner=v.id;swapped=s!=null?` · ${v.no} → ${s+1}조`:` · ${v.no}는 조 없음으로`;
+  } else delete me.partner;
   pinTo(me,t);
-  st.sample=false;buildReqs();renderLive();
+  st.sample=false;picked=null;buildReqs();renderLive();
   const B=assign(),aN=B.occ[t].filter(j=>isACar(st.reqs[j].no)).length;
-  toast(`${me.no} → ${t+1}조`+(aN>1?" · A자리 차가 두 대예요":""));
+  toast(`${me.no} → ${t+1}조`+swapped+(aN>1?" · A자리 차가 두 대예요":""));
 }
 function undoManual(){
   st.reqs.forEach(r=>{if(!r.manual)return;r.want=r.want0??null;r.pin=!!r.pin0;delete r.manual;delete r.want0;delete r.pin0;delete r.partner});
@@ -915,7 +968,7 @@ document.addEventListener("input",e=>{
   if(["date","am","day","pm","note","cutoff"].includes(id)){st[id]=t.value;renderLive();return}
   if(id==="lastMode"){st.lastMode=t.value;renderLive();return}
   if(id==="aCars"){st.aCars=(t.value.match(/\d{4}/g)||[]);renderLive();return}
-  if(id==="jeo"||id==="showReasons"||id==="lunchGap"){st[id]=t.checked;renderLive();return}
+  if(id==="jeo"||id==="showReasons"||id==="lunchGap"||id==="autoMode"){st[id]=t.checked;renderLive();return}
   if(id==="rule"){st.rule=t.value;renderLive();return}
   if(id==="pasteCo"){st.pasteCo=+t.value;save();return}
   if(id==="workPer"||id==="splitWork"){st[id]=Math.max(0,+t.value||0);buildPlaces();renderLive();return}
@@ -935,8 +988,8 @@ document.addEventListener("change",e=>{
 document.addEventListener("click",e=>{
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=+pk.dataset.pick;picked=picked===id?null:id;renderLive();return}
-  const mv=e.target.closest("[data-mv]");
-  if(mv&&picked!=null){moveCar(picked,+mv.dataset.mv);return}
+  const to=e.target.closest("[data-to]");
+  if(to&&picked!=null){const v=to.dataset.to;if(v==="close"){picked=null;renderLive();return}setSlot(picked,v==="out"?null:+v);return}
   const del=e.target.closest("[data-del]");
   if(del){st.reqs=st.reqs.filter(r=>r.id!==+del.dataset.del);buildReqs();renderLive();return}
   const pd=e.target.closest("[data-pdel]");
