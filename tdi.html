@@ -71,6 +71,9 @@ button.big{padding:11px 18px;font-size:16px}
 button.chip{cursor:pointer;line-height:1.5}
 button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
 .tray{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin:6px 0;border:1px dashed var(--line,#ccc);border-radius:10px}
+.countchk{margin:6px 0;padding:8px 10px;border-radius:10px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--ok,#2b8a3e) 12%,transparent)}
+.countchk.bad{background:color-mix(in srgb,#e03131 12%,transparent);color:#c92a2a}
+.countchk small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 .tray b{font-size:13px;margin-right:4px}
 .picker{position:fixed;left:6px;right:6px;top:6px;z-index:50;background:var(--panel,#fff);border:2px solid var(--ink,#222);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px;max-height:calc(100vh - 80px);overflow:auto}
 .picker .grid{grid-template-columns:repeat(6,1fr)!important;gap:4px!important}
@@ -174,7 +177,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
 
 <header class="top">
   <h1><b>TDI</b> 배차순서</h1>
-  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 18:00</b></span>
+  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 18:05</b></span>
 </header>
 
 <div class="wrap">
@@ -333,6 +336,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       <p class="hint" id="modeHint"></p>
       <p class="hint"><b>차번을 누른 채 움직이면</b> 화면 위에 1~18조 칸이 떠요. 그대로 끌어서 원하는 조 칸(또는 순번표 줄)에 놓으면 그 조로 가요. 살짝 누르기만 하면 화면 위에 조 번호 창이 떠요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
       <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
+      <div class="countchk" id="countChk"></div>
       <div class="tray" id="tray" data-slot="out" hidden></div>
       <div class="board" id="board"></div>
       <div class="picker" id="picker" hidden role="dialog" aria-label="조 고르기"></div>
@@ -859,6 +863,10 @@ function renderLive(){
   }
   $("board").innerHTML=b;
   const wait=st.reqs.map((r,i)=>[r,A.res[i]]).filter(([r,x])=>r.no&&x.slot==null);
+  {const total=st.reqs.filter(r=>r.no).length,onB=A.occ.reduce((n,a)=>n+a.length,0),cars=new Set(st.reqs.filter(r=>r.no).map(r=>r.no)).size;
+   const el=$("countChk");el.className="countchk"+(wait.length?" bad":"");
+   el.innerHTML=(wait.length?`넣은 요청 ${total}줄 · 순번표 ${onB}줄 · <b>${wait.length}줄 빠짐</b>`:`✓ 넣은 요청 ${total}줄 = 순번표 ${onB}줄 (다 올라감)`)+
+     `<small>차 ${cars}대`+(total>cars?` (두 탕 ${total-cars}줄 포함)`:"")+(wait.length?` · 빠진 차: ${wait.map(([r])=>esc(r.no)).join(", ")}`:"")+`</small>`}
   $("tray").hidden=!wait.length;
   $("tray").innerHTML=`<b>아직 조 없는 차 ${wait.length}대</b>`+wait.map(([r])=>`<button type="button" class="chip c${r.co}${picked===r.id?" sel":""}" data-pick="${r.id}" aria-pressed="${picked===r.id}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}</button>${r.place?`<small>${esc(r.place)}</small>`:""}`).join(" ");
   renderPicker(A);
