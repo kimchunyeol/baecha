@@ -58,6 +58,7 @@ button.small{padding:4px 10px;font-size:13px}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 button.big{padding:11px 18px;font-size:16px}
 .toast{font-size:14px;color:var(--ok);font-weight:500}
+.ftoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:70;background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:15px;font-weight:600;max-width:90vw;text-align:center;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .okc{color:var(--ok)} .late{color:var(--late)} .mv{color:var(--mv)}
 .banner{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--soft);border-radius:8px;padding:8px 10px;font-size:14px}
@@ -173,7 +174,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
 
 <header class="top">
   <h1><b>TDI</b> 배차순서</h1>
-  <span class="sub">여수 TDI 염산 상차 · 4개 회사 요청을 기준대로 자동으로 짜고 카톡 글로 복사</span>
+  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 17:55</b></span>
 </header>
 
 <div class="wrap">
@@ -908,7 +909,9 @@ function setSlot(id,t){
   pinTo(me,t);
   st.sample=false;picked=null;buildReqs();renderLive();
   const B=assign(),aN=B.occ[t].filter(j=>isACar(st.reqs[j].no)).length;
-  toast(`${me.no} → ${t+1}조`+swapped+(aN>1?" · A자리 차가 두 대예요":""));
+  const k=st.reqs.indexOf(me),got=B.res[k]?.slot;
+  if(got!==t){toast(`${me.no}를 ${t+1}조에 못 넣었어요 (${B.res[k]?.reason||"이유 모름"})`);return}
+  toast(`✓ ${me.no} → ${t+1}조`+swapped+(aN>1?" · A자리 차가 두 대예요":""));
 }
 function undoManual(){
   st.reqs.forEach(r=>{if(!r.manual)return;r.want=r.want0??null;r.pin=!!r.pin0;delete r.manual;delete r.want0;delete r.pin0;delete r.partner});
@@ -917,7 +920,7 @@ function undoManual(){
 
 /* ---------- 이벤트 ---------- */
 let tId;
-function toast(msg){$("toast").textContent=msg;clearTimeout(tId);tId=setTimeout(()=>$("toast").textContent="",4000)}
+function toast(msg){$("toast").textContent=msg;let f=document.querySelector(".ftoast");if(!f){f=document.createElement("div");f.className="ftoast";f.setAttribute("aria-hidden","true");document.body.appendChild(f)}f.textContent=msg;f.hidden=false;clearTimeout(tId);tId=setTimeout(()=>{$("toast").textContent="";f.hidden=true},3000)}
 function copyText(t,okMsg){
   const fb=()=>{const ta=$("fallback");ta.value=t;ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}
     if(ok)toast(okMsg);else{const r=document.createRange();r.selectNodeContents($("out"));const s=getSelection();s.removeAllRanges();s.addRange(r);toast("글이 선택됐어요. 길게 눌러 복사하세요")}};
@@ -1038,6 +1041,7 @@ document.addEventListener("pointercancel",()=>{pp=null;if(tp){const t=tp;tp=null
 document.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
 document.addEventListener("contextmenu",e=>{if(e.target.closest("[data-pick]"))e.preventDefault()});
 document.addEventListener("click",e=>{
+  const to0=e.target.closest("#picker [data-to]");if(to0){if(picked!=null)pickTo(to0.dataset.to);return}
   if(Date.now()<noClick){e.preventDefault();return}
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=+pk.dataset.pick;picked=picked===id?null:id;renderLive();return}
