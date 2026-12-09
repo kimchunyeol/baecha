@@ -109,6 +109,10 @@ button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
 .slot{display:grid;grid-template-columns:42px 70px minmax(0,1fr);gap:8px;align-items:start;padding:5px 0;border-bottom:1px solid var(--line)}
 .slot:last-child{border-bottom:0}
 .slot.drop,.tray.drop{background:color-mix(in srgb,var(--accent,#e8590c) 18%,transparent);outline:2px solid var(--accent,#e8590c);border-radius:8px}
+.dropbar{position:fixed;left:6px;right:6px;top:6px;z-index:55;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px;background:var(--panel,#fff);border:2px solid var(--ink,#222);border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.dropbar div{border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 2px;text-align:center;font-weight:700;font-size:14px;font-family:var(--mono,monospace)}
+.dropbar div small{display:block;font-weight:400;font-size:10px;color:var(--muted)}
+.dropbar div.out{grid-column:span 6;font-family:inherit;font-size:13px}
 .ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-130%);box-shadow:0 6px 18px rgba(0,0,0,.3);opacity:.95}
 .dragging [data-pick]{-webkit-user-select:none;user-select:none}
 [data-pick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -322,7 +326,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
       <p class="hint" id="modeHint"></p>
-      <p class="hint"><b>차번을 꾹 누른 채 끌어서</b> 원하는 조 줄에 놓으면 그 조로 가요. 살짝 누르기만 하면 아래에 조 번호가 나와요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
+      <p class="hint"><b>차번을 꾹 누르면</b> 화면 위에 1~18조 칸이 떠요. 그대로 끌어서 원하는 조 칸(또는 순번표 줄)에 놓으면 그 조로 가요. 살짝 누르기만 하면 아래에 조 번호가 나와요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
       <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
       <div class="tray" id="tray" data-slot="out" hidden></div>
       <div class="board" id="board"></div>
@@ -985,6 +989,11 @@ function dropAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.close
 function dragStart(chip,x,y){
   const id=+chip.dataset.pick;const g=chip.cloneNode(true);g.classList.add("ghost");g.classList.remove("sel");document.body.appendChild(g);
   drag={id,g,over:null,y,y0:y,armed:false};document.body.classList.add("dragging");chip.style.opacity=".35";drag.chip=chip;
+  picked=null;$("picker").hidden=true;
+  // 화면 위에 1~18조 칸을 띄움: 멀리 있는 조도 여기에 놓으면 됨
+  const A=assign(),bar=document.createElement("div");bar.className="dropbar";
+  let h="";for(let s=0;s<N;s++){const n=A.occ[s].length+(s===1&&st.jeo?1:0);h+=`<div data-slot="${s}">${s+1}조<small>${n>=2?"꽉 참":n?"1대":"빈"}</small></div>`}
+  bar.innerHTML=h+`<div data-slot="out" class="out">조에서 빼기</div>`;document.body.appendChild(bar);drag.bar=bar;   // 조 번호 창이 열려 있으면 닫아야 아래 조에 놓을 수 있음
   if(navigator.vibrate)navigator.vibrate(30);dragMove(x,y);
 }
 function dragMove(x,y){
@@ -992,23 +1001,24 @@ function dragMove(x,y){
   const t=dropAt(x,y);if(t!==drag.over){drag.over&&drag.over.classList.remove("drop");t&&t.classList.add("drop");drag.over=t}
 }
 function dragEnd(){
-  if(!drag)return;const {id,g,over,chip}=drag;drag=null;clearInterval(autoScroll);
-  g.remove();chip.style.opacity="";document.body.classList.remove("dragging");over&&over.classList.remove("drop");
+  if(!drag)return;const {id,g,over,chip}=drag;const drag_bar=drag.bar;drag=null;
+  g.remove();drag_bar&&drag_bar.remove();chip.style.opacity="";document.body.classList.remove("dragging");over&&over.classList.remove("drop");
   noClick=Date.now()+400;
   if(!over)return;const v=over.dataset.slot;setSlot(id,v==="out"?null:+v);
 }
 // 화면 위·아래 끝으로 끌면 자동으로 스크롤
-const autoScroll=setInterval(()=>{if(!drag||!drag.armed)return;const y=drag.y,h=innerHeight;
-  if(y<70)scrollBy(0,-14);else if(y>h-70)scrollBy(0,14);else return;
+const autoScroll=setInterval(()=>{if(!drag||!drag.armed)return;if(drag.over&&drag.over.closest(".dropbar"))return;const y=drag.y,h=innerHeight;
+  const z=Math.min(120,h/5);
+  if(y<z)scrollBy(0,-Math.ceil(6+24*(z-y)/z));else if(y>h-z)scrollBy(0,Math.ceil(6+24*(y-h+z)/z));else return;
   dragMove(parseFloat(drag.g.style.left),y)},30);
 let press=null;
 document.addEventListener("touchstart",e=>{
   const chip=e.target.closest("[data-pick]");if(!chip||e.touches.length>1)return;
-  const t=e.touches[0];press={chip,x:t.clientX,y:t.clientY,timer:setTimeout(()=>{if(press){dragStart(press.chip,press.x,press.y);press=null}},280)};
+  const t=e.touches[0];press={chip,x:t.clientX,y:t.clientY,timer:setTimeout(()=>{if(press){dragStart(press.chip,press.x,press.y);press=null}},220)};
 },{passive:true});
 document.addEventListener("touchmove",e=>{
   const t=e.touches[0];
-  if(press){if(Math.hypot(t.clientX-press.x,t.clientY-press.y)>10){clearTimeout(press.timer);press=null}else{press.x=t.clientX;press.y=t.clientY}return}
+  if(press){if(Math.hypot(t.clientX-press.x,t.clientY-press.y)>14){clearTimeout(press.timer);press=null}else{press.x=t.clientX;press.y=t.clientY}return}
   if(drag){e.preventDefault();dragMove(t.clientX,t.clientY)}
 },{passive:false});
 document.addEventListener("touchend",e=>{if(press){clearTimeout(press.timer);press=null}if(drag){e.preventDefault();dragEnd()}},{passive:false});
