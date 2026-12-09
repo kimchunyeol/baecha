@@ -108,6 +108,10 @@ button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
 .board{display:grid;gap:4px}
 .slot{display:grid;grid-template-columns:42px 70px minmax(0,1fr);gap:8px;align-items:start;padding:5px 0;border-bottom:1px solid var(--line)}
 .slot:last-child{border-bottom:0}
+.slot.drop,.tray.drop{background:color-mix(in srgb,var(--accent,#e8590c) 18%,transparent);outline:2px solid var(--accent,#e8590c);border-radius:8px}
+.ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-130%);box-shadow:0 6px 18px rgba(0,0,0,.3);opacity:.95}
+.dragging [data-pick]{-webkit-user-select:none;user-select:none}
+[data-pick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .slot .no{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums;padding-top:2px}
 .slot .tm{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:3px}
 .slot .cars{display:flex;flex-wrap:wrap;gap:4px 10px;min-width:0}
@@ -328,9 +332,9 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
       <p class="hint" id="modeHint"></p>
-      <p class="hint"><b>차번을 누르면</b> 아래에 조 번호가 나와요. 원하는 조를 누르면 그 조로 가요. 꽉 찬 조를 누르면 그 조의 차와 자리를 바꿔요.</p>
+      <p class="hint"><b>차번을 꾹 누른 채 끌어서</b> 원하는 조 줄에 놓으면 그 조로 가요. 살짝 누르기만 하면 아래에 조 번호가 나와요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
       <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
-      <div class="tray" id="tray" hidden></div>
+      <div class="tray" id="tray" data-slot="out" hidden></div>
       <div class="board" id="board"></div>
       <div class="picker" id="picker" hidden role="dialog" aria-label="조 고르기"></div>
     </section>
@@ -850,7 +854,7 @@ function renderLive(){
       return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 조 바꾸기" aria-pressed="${sel}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}${mk}</button></span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
     if(s===1&&st.jeo)cars.push(`<span class="car"><span class="chip jeo">저순도</span></span>`);
     const over=A.occ[s].length>A.cap(s)||A.occ[s].filter(i=>isACar(st.reqs[i].no)).length>1;   // 칸 넘침 또는 A자리 차 두 대
-    b+=`<div class="slot${s>=last?" off":""}${over?" over":""}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
+    b+=`<div class="slot${s>=last?" off":""}${over?" over":""}" data-slot="${s}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
   }
   $("board").innerHTML=b;
   const wait=st.reqs.map((r,i)=>[r,A.res[i]]).filter(([r,x])=>r.no&&x.slot==null);
@@ -985,7 +989,49 @@ document.addEventListener("change",e=>{
   const r=st.reqs.find(x=>x.id===+m[1]);if(!r||r.drive!=null)return;
   const d=placeDrive(r.place.split("/")[0]);if(d!=null){r.drive=d;$(`r${r.id}drive`).value=fmtDur(d);renderLive()}
 });
+/* ---------- 끌어서 옮기기 (손가락: 꾹 누른 뒤 끌기, 마우스: 바로 끌기) ---------- */
+let noClick=0,drag=null;
+function dropAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest("[data-slot]")}
+function dragStart(chip,x,y){
+  const id=+chip.dataset.pick;const g=chip.cloneNode(true);g.classList.add("ghost");g.classList.remove("sel");document.body.appendChild(g);
+  drag={id,g,over:null,y,y0:y,armed:false};document.body.classList.add("dragging");chip.style.opacity=".35";drag.chip=chip;
+  if(navigator.vibrate)navigator.vibrate(30);dragMove(x,y);
+}
+function dragMove(x,y){
+  drag.g.style.left=x+"px";drag.g.style.top=y+"px";drag.y=y;if(Math.abs(y-drag.y0)>40)drag.armed=true;
+  const t=dropAt(x,y);if(t!==drag.over){drag.over&&drag.over.classList.remove("drop");t&&t.classList.add("drop");drag.over=t}
+}
+function dragEnd(){
+  if(!drag)return;const {id,g,over,chip}=drag;drag=null;clearInterval(autoScroll);
+  g.remove();chip.style.opacity="";document.body.classList.remove("dragging");over&&over.classList.remove("drop");
+  noClick=Date.now()+400;
+  if(!over)return;const v=over.dataset.slot;setSlot(id,v==="out"?null:+v);
+}
+// 화면 위·아래 끝으로 끌면 자동으로 스크롤
+const autoScroll=setInterval(()=>{if(!drag||!drag.armed)return;const y=drag.y,h=innerHeight;
+  if(y<70)scrollBy(0,-14);else if(y>h-70)scrollBy(0,14);else return;
+  dragMove(parseFloat(drag.g.style.left),y)},30);
+let press=null;
+document.addEventListener("touchstart",e=>{
+  const chip=e.target.closest("[data-pick]");if(!chip||e.touches.length>1)return;
+  const t=e.touches[0];press={chip,x:t.clientX,y:t.clientY,timer:setTimeout(()=>{if(press){dragStart(press.chip,press.x,press.y);press=null}},280)};
+},{passive:true});
+document.addEventListener("touchmove",e=>{
+  const t=e.touches[0];
+  if(press){if(Math.hypot(t.clientX-press.x,t.clientY-press.y)>10){clearTimeout(press.timer);press=null}else{press.x=t.clientX;press.y=t.clientY}return}
+  if(drag){e.preventDefault();dragMove(t.clientX,t.clientY)}
+},{passive:false});
+document.addEventListener("touchend",e=>{if(press){clearTimeout(press.timer);press=null}if(drag){e.preventDefault();dragEnd()}},{passive:false});
+document.addEventListener("touchcancel",()=>{if(press){clearTimeout(press.timer);press=null}if(drag){drag.over&&drag.over.classList.remove("drop");drag.over=null;dragEnd()}});
+document.addEventListener("contextmenu",e=>{if(e.target.closest("[data-pick]"))e.preventDefault()});
+let mpress=null;
+document.addEventListener("mousedown",e=>{const chip=e.target.closest("[data-pick]");if(chip&&e.button===0){mpress={chip,x:e.clientX,y:e.clientY};e.preventDefault()}});
+document.addEventListener("mousemove",e=>{
+  if(mpress&&Math.hypot(e.clientX-mpress.x,e.clientY-mpress.y)>6){dragStart(mpress.chip,e.clientX,e.clientY);mpress=null}
+  else if(drag)dragMove(e.clientX,e.clientY)});
+document.addEventListener("mouseup",()=>{mpress=null;if(drag)dragEnd()});
 document.addEventListener("click",e=>{
+  if(Date.now()<noClick){e.preventDefault();return}
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=+pk.dataset.pick;picked=picked===id?null:id;renderLive();return}
   const to=e.target.closest("[data-to]");
