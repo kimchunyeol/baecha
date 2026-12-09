@@ -713,7 +713,7 @@ function assign(){
   return {occ,res,info,cap};
 }
 
-function lastSlot(A){if(st.lastMode!=="auto")return +st.lastMode;let m=0;for(let s=0;s<N;s++)if(A.occ[s].length)m=s+1;return Math.max(m,13)}
+function lastSlot(A){let m=0;for(let s=0;s<N;s++)if(A.occ[s].length)m=s+1;return st.lastMode!=="auto"?Math.max(+st.lastMode,m):Math.max(m,13)}   // 차가 들어간 조는 절대 안 숨김
 function slotNames(A,s){const a=A.occ[s].map(i=>st.reqs[i].no);if(s===1&&st.jeo)a.push("저순도");return a}
 function slotText(A,s){const a=slotNames(A,s);if(a.length>=2)return a.join(". ");if(a.length===1)return a[0]==="저순도"?a[0]:a[0]+".";return ""}
 function dateText(v){if(!v)return"";const [y,m,d]=v.split("-").map(Number);return `${m}월 ${d}일 (${WD[new Date(y,m-1,d).getDay()]})`}
@@ -876,7 +876,7 @@ function renderPicker(A){
   }
   el.innerHTML=`<div class="ptitle"><span>${esc(me.no)} ${cur!=null?`(지금 ${cur+1}조)`:"(조 없음)"} → 몇 조로?</span><button type="button" class="small" data-to="close">닫기</button></div>
     <div class="grid">${g}</div>
-    <div class="row2">${cur!=null?`<button type="button" class="small" data-to="out">조에서 빼기</button>`:""}<span class="hint" style="margin:0">점선 = 꽉 찬 조 (누르면 자리 바꿈)</span></div>`;
+    <div class="row2">${cur!=null?`<button type="button" class="small" data-to="out">조에서 빼기</button>`:""}<button type="button" class="small" data-to="twice">＋ 두 탕 (한 번 더 싣기)</button><span class="hint" style="margin:0">점선 = 꽉 찬 조 (누르면 자리 바꿈)</span></div>`;
   el.hidden=false;
 }
 function setSlot(id,t){
@@ -1025,7 +1025,9 @@ document.addEventListener("click",e=>{
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=+pk.dataset.pick;picked=picked===id?null:id;renderLive();return}
   const to=e.target.closest("[data-to]");
-  if(to&&picked!=null){const v=to.dataset.to;if(v==="close"){picked=null;renderLive();return}setSlot(picked,v==="out"?null:+v);return}
+  if(to&&picked!=null){const v=to.dataset.to;if(v==="close"){picked=null;renderLive();return}
+    if(v==="twice"){const k=st.reqs.findIndex(r=>r.id===picked);const o=st.reqs[k];const c={id:st.seq++,no:o.no,co:o.co,want:null,place:"",drive:null,arr:"",arrDrive:null,pin:false,early:false,late:false};
+      st.reqs.splice(k+1,0,c);picked=c.id;buildReqs();renderLive();toast(`${o.no} 두 번째 탕을 만들었어요. 넣을 조를 누르세요`);return}setSlot(picked,v==="out"?null:+v);return}
   const del=e.target.closest("[data-del]");
   if(del){st.reqs=st.reqs.filter(r=>r.id!==+del.dataset.del);buildReqs();renderLive();return}
   const pd=e.target.closest("[data-pdel]");
