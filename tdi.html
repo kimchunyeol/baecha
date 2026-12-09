@@ -1033,7 +1033,7 @@ document.addEventListener("pointermove",e=>{
   if(drag){e.preventDefault();dragMove(e.clientX,e.clientY)}},{passive:false});
 document.addEventListener("pointerup",e=>{pp=null;if(drag){dragEnd();return}
   if(tp){const t=tp;tp=null;const el=document.elementFromPoint(e.clientX,e.clientY);
-    if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<30&&el&&el.closest("[data-to]")===t.el){noClick=Date.now()+500;e.preventDefault();pickTo(t.el.dataset.to)}}});
+    if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<30&&el&&el.closest("[data-to]")===t.el){noClick=Date.now()+350;e.preventDefault();pickTo(t.el.dataset.to)}}});
 document.addEventListener("pointercancel",()=>{pp=null;if(tp){const t=tp;tp=null;if(Math.hypot((t.lx??t.x)-t.x,(t.ly??t.y)-t.y)<30){noClick=Date.now()+500;pickTo(t.el.dataset.to)}}if(drag){drag.over&&drag.over.classList.remove("drop");drag.over=null;dragEnd()}});
 document.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
 document.addEventListener("contextmenu",e=>{if(e.target.closest("[data-pick]"))e.preventDefault()});
