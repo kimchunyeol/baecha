@@ -174,7 +174,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
 
 <header class="top">
   <h1><b>TDI</b> 배차순서</h1>
-  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 17:55</b></span>
+  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 18:00</b></span>
 </header>
 
 <div class="wrap">
@@ -675,9 +675,11 @@ function assign(){
     return `${w+1}조가 다 참`;
   }
 
-  function placeOne(i){
-    const f=info[i],e=es(i);
-    if(e===null)return false;
+  function placeOne(i,relax){
+    const f=info[i];
+    if(grp[i]===0){put(i,f.w);res[i].status="pin";if(occ[f.w].length>cap(f.w))res[i].reason="칸이 넘침";return true}   // 직접 정한 조는 무조건 그 조
+    let e=es(i);
+    if(e===null){if(!relax)return false;e=-Infinity}   // 앞 탕 자리가 없어도 이 탕은 넣어 줌
     if(grp[i]===0){put(i,f.w);res[i].status="pin";if(occ[f.w].length>cap(f.w))res[i].reason="칸이 넘침";return true}
     let cand=[];for(let s=0;s<N;s++)if(START[s]>=e&&free(s)&&aOK(i,s)&&fits(i,s))cand.push(s);
     // 도착 시간을 어떻게 해도 못 맞추면 빼지 말고 가장 가까운 자리에 넣고 알려 줌
@@ -710,7 +712,7 @@ function assign(){
   const run=list=>{let queue=list;
     for(let pass=0;pass<5&&queue.length;pass++){
       const next=[];for(const i of queue)if(!placeOne(i))next.push(i);
-      if(next.length===queue.length){next.forEach(i=>{res[i].status="none";res[i].reason="첫 탕 자리가 없어요"});break}
+      if(next.length===queue.length){next.forEach(i=>placeOne(i,true));break}
       queue=next;
     }};
   run([...G[0],...G[1]]);   // 고정·2회전 차를 먼저 넣고
