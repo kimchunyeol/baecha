@@ -844,7 +844,7 @@ function renderLive(){
       return `<span class="car"><span><button type="button" class="chip c${r.co}${sel?" sel":""}" data-pick="${r.id}" title="${esc(coName(r.co))} · 눌러서 조 바꾸기" aria-pressed="${sel}">${esc(r.no)}${isACar(r.no)?`<span class="mk" style="color:var(--muted)">A</span>`:""}${mk}</button></span>${sm.trim()?`<small>${sm}</small>`:""}</span>`});
     if(s===1&&st.jeo)cars.push(`<span class="car"><span class="chip jeo">저순도</span></span>`);
     const over=A.occ[s].length>A.cap(s)||A.occ[s].filter(i=>isACar(st.reqs[i].no)).length>1;   // 칸 넘침 또는 A자리 차 두 대
-    b+=`<div class="slot${s>=last?" off":""}${over?" over":""}" data-slot="${s}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
+    b+=`<div class="slot${over?" over":""}" data-slot="${s}"><span class="no">${s+1}조</span><span class="tm">${s===13?"17:00~30":TIMES[s]}</span><span class="cars">${cars.join("")}</span></div>`;
   }
   $("board").innerHTML=b;
   const wait=st.reqs.map((r,i)=>[r,A.res[i]]).filter(([r,x])=>r.no&&x.slot==null);
