@@ -115,7 +115,7 @@ button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
 .dropbar div.out{grid-column:span 6;font-family:inherit;font-size:13px}
 .ghost{position:fixed;z-index:60;pointer-events:none;transform:translate(-50%,-130%);box-shadow:0 6px 18px rgba(0,0,0,.3);opacity:.95}
 .dragging [data-pick]{-webkit-user-select:none;user-select:none}
-[data-pick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+[data-pick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
 .slot .no{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums;padding-top:2px}
 .slot .tm{font-family:var(--mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:3px}
 .slot .cars{display:flex;flex-wrap:wrap;gap:4px 10px;min-width:0}
@@ -326,7 +326,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
       <p class="hint" id="modeHint"></p>
-      <p class="hint"><b>차번을 꾹 누르면</b> 화면 위에 1~18조 칸이 떠요. 그대로 끌어서 원하는 조 칸(또는 순번표 줄)에 놓으면 그 조로 가요. 살짝 누르기만 하면 아래에 조 번호가 나와요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
+      <p class="hint"><b>차번을 누른 채 움직이면</b> 화면 위에 1~18조 칸이 떠요. 그대로 끌어서 원하는 조 칸(또는 순번표 줄)에 놓으면 그 조로 가요. 살짝 누르기만 하면 아래에 조 번호가 나와요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
       <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
       <div class="tray" id="tray" data-slot="out" hidden></div>
       <div class="board" id="board"></div>
@@ -1011,25 +1011,17 @@ const autoScroll=setInterval(()=>{if(!drag||!drag.armed)return;if(drag.over&&dra
   const z=Math.min(120,h/5);
   if(y<z)scrollBy(0,-Math.ceil(6+24*(z-y)/z));else if(y>h-z)scrollBy(0,Math.ceil(6+24*(y-h+z)/z));else return;
   dragMove(parseFloat(drag.g.style.left),y)},30);
-let press=null;
-document.addEventListener("touchstart",e=>{
-  const chip=e.target.closest("[data-pick]");if(!chip||e.touches.length>1)return;
-  const t=e.touches[0];press={chip,x:t.clientX,y:t.clientY,timer:setTimeout(()=>{if(press){dragStart(press.chip,press.x,press.y);press=null}},220)};
-},{passive:true});
-document.addEventListener("touchmove",e=>{
-  const t=e.touches[0];
-  if(press){if(Math.hypot(t.clientX-press.x,t.clientY-press.y)>14){clearTimeout(press.timer);press=null}else{press.x=t.clientX;press.y=t.clientY}return}
-  if(drag){e.preventDefault();dragMove(t.clientX,t.clientY)}
-},{passive:false});
-document.addEventListener("touchend",e=>{if(press){clearTimeout(press.timer);press=null}if(drag){e.preventDefault();dragEnd()}},{passive:false});
-document.addEventListener("touchcancel",()=>{if(press){clearTimeout(press.timer);press=null}if(drag){drag.over&&drag.over.classList.remove("drop");drag.over=null;dragEnd()}});
+// 손가락·마우스 모두 포인터로: 차번에 손을 대고 조금만 움직이면 바로 끌기 시작 (차번 위에서는 화면 스크롤 안 함)
+let pp=null;
+document.addEventListener("pointerdown",e=>{const chip=e.target.closest("[data-pick]");if(!chip||(e.pointerType==="mouse"&&e.button!==0))return;
+  pp={chip,x:e.clientX,y:e.clientY,id:e.pointerId};if(e.pointerType==="mouse")e.preventDefault()});
+document.addEventListener("pointermove",e=>{
+  if(pp&&e.pointerId===pp.id&&Math.hypot(e.clientX-pp.x,e.clientY-pp.y)>8){dragStart(pp.chip,e.clientX,e.clientY);pp=null;return}
+  if(drag){e.preventDefault();dragMove(e.clientX,e.clientY)}},{passive:false});
+document.addEventListener("pointerup",()=>{pp=null;if(drag)dragEnd()});
+document.addEventListener("pointercancel",()=>{pp=null;if(drag){drag.over&&drag.over.classList.remove("drop");drag.over=null;dragEnd()}});
+document.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
 document.addEventListener("contextmenu",e=>{if(e.target.closest("[data-pick]"))e.preventDefault()});
-let mpress=null;
-document.addEventListener("mousedown",e=>{const chip=e.target.closest("[data-pick]");if(chip&&e.button===0){mpress={chip,x:e.clientX,y:e.clientY};e.preventDefault()}});
-document.addEventListener("mousemove",e=>{
-  if(mpress&&Math.hypot(e.clientX-mpress.x,e.clientY-mpress.y)>6){dragStart(mpress.chip,e.clientX,e.clientY);mpress=null}
-  else if(drag)dragMove(e.clientX,e.clientY)});
-document.addEventListener("mouseup",()=>{mpress=null;if(drag)dragEnd()});
 document.addEventListener("click",e=>{
   if(Date.now()<noClick){e.preventDefault();return}
   const pk=e.target.closest("[data-pick]");
