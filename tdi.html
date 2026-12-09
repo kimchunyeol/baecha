@@ -71,9 +71,13 @@ button.chip{cursor:pointer;line-height:1.5}
 button.chip.sel{outline:2px solid var(--accent);outline-offset:1px}
 .tray{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin:6px 0;border:1px dashed var(--line,#ccc);border-radius:10px}
 .tray b{font-size:13px;margin-right:4px}
-.picker{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel,#fff);border-top:2px solid var(--ink,#222);box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:12px 12px calc(12px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto}
+.picker{position:fixed;left:6px;right:6px;top:6px;z-index:50;background:var(--panel,#fff);border:2px solid var(--ink,#222);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:10px;max-height:calc(100vh - 80px);overflow:auto}
+.picker .grid{grid-template-columns:repeat(6,1fr)!important;gap:4px!important}
+.picker .grid button{min-height:44px!important;padding:5px 3px!important;align-items:center!important;text-align:center!important}
+.picker .grid button small{font-size:10px!important;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .picker .ptitle{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}
 .picker .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.picker button{touch-action:manipulation}
 .picker .grid button{display:flex;flex-direction:column;align-items:flex-start;padding:6px 8px;text-align:left;line-height:1.25;min-height:48px}
 .picker .grid button small{font-size:11px;color:var(--muted);font-family:var(--mono,monospace)}
 .picker .grid button.full{opacity:.75;border-style:dashed}
@@ -326,7 +330,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
       <div class="legend" id="legend"></div>
       <p class="hint" id="jeoHint"></p>
       <p class="hint" id="modeHint"></p>
-      <p class="hint"><b>차번을 누른 채 움직이면</b> 화면 위에 1~18조 칸이 떠요. 그대로 끌어서 원하는 조 칸(또는 순번표 줄)에 놓으면 그 조로 가요. 살짝 누르기만 하면 아래에 조 번호가 나와요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
+      <p class="hint"><b>차번을 누른 채 움직이면</b> 화면 위에 1~18조 칸이 떠요. 그대로 끌어서 원하는 조 칸(또는 순번표 줄)에 놓으면 그 조로 가요. 살짝 누르기만 하면 화면 위에 조 번호 창이 떠요. 꽉 찬 조에 놓으면 그 조의 차와 자리를 바꿔요.</p>
       <div class="manualbar" id="manualBar" hidden><span id="manualTxt"></span><button type="button" class="small" id="undoManual">직접 옮긴 것 모두 되돌리기</button></div>
       <div class="tray" id="tray" data-slot="out" hidden></div>
       <div class="board" id="board"></div>
@@ -1012,14 +1016,25 @@ const autoScroll=setInterval(()=>{if(!drag||!drag.armed)return;if(drag.over&&dra
   if(y<z)scrollBy(0,-Math.ceil(6+24*(z-y)/z));else if(y>h-z)scrollBy(0,Math.ceil(6+24*(y-h+z)/z));else return;
   dragMove(parseFloat(drag.g.style.left),y)},30);
 // 손가락·마우스 모두 포인터로: 차번에 손을 대고 조금만 움직이면 바로 끌기 시작 (차번 위에서는 화면 스크롤 안 함)
-let pp=null;
-document.addEventListener("pointerdown",e=>{const chip=e.target.closest("[data-pick]");if(!chip||(e.pointerType==="mouse"&&e.button!==0))return;
-  pp={chip,x:e.clientX,y:e.clientY,id:e.pointerId};if(e.pointerType==="mouse")e.preventDefault()});
+let pp=null,tp=null;
+// 조 번호 창 버튼: 손가락이 살짝 흔들려도 눌리도록 손을 뗄 때 바로 처리
+function pickTo(v){
+  if(picked==null)return;
+  if(v==="close"){picked=null;renderLive();return}
+  if(v==="twice"){const k=st.reqs.findIndex(r=>r.id===picked);const o=st.reqs[k];const c={id:st.seq++,no:o.no,co:o.co,want:null,place:"",drive:null,arr:"",arrDrive:null,pin:false,early:false,late:false};
+    st.reqs.splice(k+1,0,c);picked=c.id;buildReqs();renderLive();toast(`${o.no} 두 번째 탕을 만들었어요. 넣을 조를 누르세요`);return}
+  setSlot(picked,v==="out"?null:+v);
+}
+document.addEventListener("pointerdown",e=>{const tb=e.target.closest("#picker [data-to]");tp=tb&&!tb.disabled?{el:tb,x:e.clientX,y:e.clientY}:null;const chip=e.target.closest("[data-pick]");if(!chip||(e.pointerType==="mouse"&&e.button!==0))return;
+  pp={chip,x:e.clientX,y:e.clientY,id:e.pointerId,lim:e.pointerType==="mouse"?6:14};if(e.pointerType==="mouse")e.preventDefault()});
 document.addEventListener("pointermove",e=>{
-  if(pp&&e.pointerId===pp.id&&Math.hypot(e.clientX-pp.x,e.clientY-pp.y)>8){dragStart(pp.chip,e.clientX,e.clientY);pp=null;return}
+  if(tp){tp.lx=e.clientX;tp.ly=e.clientY}
+  if(pp&&e.pointerId===pp.id&&Math.hypot(e.clientX-pp.x,e.clientY-pp.y)>pp.lim){dragStart(pp.chip,e.clientX,e.clientY);pp=null;return}
   if(drag){e.preventDefault();dragMove(e.clientX,e.clientY)}},{passive:false});
-document.addEventListener("pointerup",()=>{pp=null;if(drag)dragEnd()});
-document.addEventListener("pointercancel",()=>{pp=null;if(drag){drag.over&&drag.over.classList.remove("drop");drag.over=null;dragEnd()}});
+document.addEventListener("pointerup",e=>{pp=null;if(drag){dragEnd();return}
+  if(tp){const t=tp;tp=null;const el=document.elementFromPoint(e.clientX,e.clientY);
+    if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<30&&el&&el.closest("[data-to]")===t.el){noClick=Date.now()+500;e.preventDefault();pickTo(t.el.dataset.to)}}});
+document.addEventListener("pointercancel",()=>{pp=null;if(tp){const t=tp;tp=null;if(Math.hypot((t.lx??t.x)-t.x,(t.ly??t.y)-t.y)<30){noClick=Date.now()+500;pickTo(t.el.dataset.to)}}if(drag){drag.over&&drag.over.classList.remove("drop");drag.over=null;dragEnd()}});
 document.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
 document.addEventListener("contextmenu",e=>{if(e.target.closest("[data-pick]"))e.preventDefault()});
 document.addEventListener("click",e=>{
@@ -1027,9 +1042,7 @@ document.addEventListener("click",e=>{
   const pk=e.target.closest("[data-pick]");
   if(pk){const id=+pk.dataset.pick;picked=picked===id?null:id;renderLive();return}
   const to=e.target.closest("[data-to]");
-  if(to&&picked!=null){const v=to.dataset.to;if(v==="close"){picked=null;renderLive();return}
-    if(v==="twice"){const k=st.reqs.findIndex(r=>r.id===picked);const o=st.reqs[k];const c={id:st.seq++,no:o.no,co:o.co,want:null,place:"",drive:null,arr:"",arrDrive:null,pin:false,early:false,late:false};
-      st.reqs.splice(k+1,0,c);picked=c.id;buildReqs();renderLive();toast(`${o.no} 두 번째 탕을 만들었어요. 넣을 조를 누르세요`);return}setSlot(picked,v==="out"?null:+v);return}
+  if(to&&picked!=null){pickTo(to.dataset.to);return}
   const del=e.target.closest("[data-del]");
   if(del){st.reqs=st.reqs.filter(r=>r.id!==+del.dataset.del);buildReqs();renderLive();return}
   const pd=e.target.closest("[data-pdel]");
