@@ -177,7 +177,7 @@ summary{cursor:pointer;font-weight:500;font-size:14px}
 
 <header class="top">
   <h1><b>TDI</b> 배차순서</h1>
-  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 18:05</b></span>
+  <span class="sub">여수 TDI 염산 상차 · 카톡 글로 복사 · <b>판 12/9 18:55</b></span>
 </header>
 
 <div class="wrap">
@@ -583,7 +583,7 @@ function parsePaste(text,defCo){
     const line=raw.trim();if(!line)continue;
     let r=parseLine(line);
     // "1596 에어리퀴드 여수 3조" 다음 줄 "미주석문 21시착 7조"처럼 차번 없이 조가 있으면 앞 차의 다음 탕
-    if(!r&&/\d{1,2}\s*조/.test(line)&&out.length&&!/TDI|순번|요청/.test(line))r=parseLine(out[out.length-1].no+" "+line);
+    if(!r&&/\d{1,2}\s*조/.test(line)&&out.length&&!/TDI|순번|요청/.test(line)&&findCo(line)==null)r=parseLine(out[out.length-1].no+" "+line);
     if(!r){
       if(/[☆★]|시간\s*엄수/.test(line)){const last=out[out.length-1];if(last&&last.want!=null)last.pin=true;continue}   // 다음 줄의 "시간엄수☆"
       const d=readDate(line);if(d)date=d;const c=findCo(line);if(c!=null)co=c;
