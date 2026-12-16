@@ -195,6 +195,9 @@ table.stat td.sum{font-weight:700}
 table.tel td:last-child,table.tel th:last-child{text-align:left;font-family:var(--f-mono);user-select:all}
 table.tel td.none{color:var(--muted);font-family:var(--f-body);user-select:none}
 .holname:empty{display:none}
+.boldchk{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink);cursor:pointer}
+.boldchk input{width:auto;margin:0}
+#copyTxt.bold{font-weight:700}
 .holname{color:var(--c3);font-weight:700;font-size:14px}
 .cal-day .n{font-family:var(--f-body);font-size:11px;font-weight:700;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:0 6px;white-space:nowrap}
 @media (max-width:600px){
@@ -435,7 +438,7 @@ body{margin:0}
     <label class="full">며칠치<select id="copyDays"><option value="1">이 날만</option><option value="2">2일치</option><option value="3">3일치</option><option value="4">4일치</option><option value="5">5일치</option><option value="7">7일치</option></select></label>
     <p id="copyWarn" class="warnline" hidden></p>
     <textarea id="copyTxt" class="mono full" rows="14" readonly></textarea>
-    <div class="btns"><button type="button" data-close>닫기</button><button type="button" id="copyBtn" class="primary">복사</button></div>
+    <div class="btns"><label class="boldchk left"><input type="checkbox" id="copyBold" checked> 굵게 복사</label><button type="button" data-close>닫기</button><button type="button" id="copyBtn" class="primary">복사</button></div>
   </div>
 </div>
 
@@ -672,7 +675,15 @@ $('#openCopy').onclick=()=>{$('#copyDays').value='1';$('#copyTxt').value=toText(
 $('#copyBtn').onclick=()=>{
   const t=$('#copyTxt');
   const fallback=()=>{t.focus();t.select();$('#copyBtn').textContent='선택됨, 길게 눌러 복사'};
-  try{navigator.clipboard.writeText(t.value).then(()=>$('#copyBtn').textContent='복사됨',fallback)}catch(e){fallback()}
+  const done=()=>$('#copyBtn').textContent='복사됨';
+  // 메모장처럼 '굵게' 정보까지 같이 복사 (받는 앱이 모르면 보통 글자로 붙음)
+  if($('#copyBold').checked&&window.ClipboardItem&&navigator.clipboard.write){
+    const html='<div style="font-weight:700"><b>'+t.value.split('\n').map(l=>esc(l)||'&nbsp;').join('<br>')+'</b></div>';
+    try{navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([t.value],{type:'text/plain'})})]).then(done,()=>{
+      try{navigator.clipboard.writeText(t.value).then(done,fallback)}catch(e){fallback()}})}catch(e){fallback()}
+    return;
+  }
+  try{navigator.clipboard.writeText(t.value).then(done,fallback)}catch(e){fallback()}
 };
 
 // 상차만 → 내일 하차 칸
@@ -1476,6 +1487,10 @@ $('#telQ').addEventListener('input',renderTel);
 
 // 화면을 돌리거나 크기를 바꾸면 달력 버튼 글자도 맞춤
 matchMedia('(max-width:600px)').addEventListener('change',()=>setCal(!!window.__calOpen&&!$('#cal').hidden));
+// 굵게 복사: 체크에 맞춰 미리보기도 굵게, 선택은 이 기기에 기억
+try{if(localStorage.getItem('baecha-bold')==='0')$('#copyBold').checked=false}catch(e){}
+const syncBold=()=>{$('#copyTxt').classList.toggle('bold',$('#copyBold').checked);try{localStorage.setItem('baecha-bold',$('#copyBold').checked?'1':'0')}catch(e){};$('#copyBtn').textContent='복사'};
+$('#copyBold').addEventListener('change',syncBold); syncBold();
 render();
 </script>
 </body>
