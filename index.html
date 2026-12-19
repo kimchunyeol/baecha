@@ -291,7 +291,7 @@ body{margin:0}
     </section>
 
     <section class="col" id="c4" style="--k:var(--c4)">
-      <div class="col-head"><div><h2>외부</h2><small>OCI · 여수백광 · LG · 한익스</small></div><span class="count" id="n-c4"></span></div>
+      <div class="col-head"><div><h2>외부</h2><small>OCI · 여수백광 · LG · 한익스25·35%</small></div><span class="count" id="n-c4"></span></div>
       <div class="sub">익착</div>
       <div class="list" id="l4a"></div>
       <button class="add" data-add="etc:unload">+ 외부 익착 추가</button>
@@ -793,7 +793,7 @@ $('#fFleet').onsubmit=e=>{
 };
 
 // 상차지 고르기
-const LOADS_BY={unid:['본공장','TDI','금호','대아탱크','유니드울산'],kj:['본공장','TDI','금호','대아탱크','유니드울산'],etc:['OCI','여수백광','LG','한익스25%']};
+const LOADS_BY={unid:['본공장','TDI','금호','대아탱크','유니드울산'],kj:['본공장','TDI','금호','대아탱크','유니드울산'],etc:['OCI','여수백광','LG','한익스25%','한익스35%']};
 function renderLoads(){
   const v=$('#e-item').value.trim(), LOADS=LOADS_BY[$('#e-group').value]||LOADS_BY.unid;
   $('#itemOpts').innerHTML=LOADS.map(x=>`<button type="button" class="opt ${v===x?'on':''}" data-load="${x}" aria-pressed="${v===x}">${x}</button>`).join('');
